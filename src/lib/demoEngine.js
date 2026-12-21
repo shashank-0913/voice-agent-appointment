@@ -66,6 +66,7 @@ const TOOL_AGENT_MAP = {
   book_appointment: 'Scheduler Agent',
   cancel_booking: 'Scheduler Agent',
   collect_feedback: 'Feedback Agent',
+  transfer_to_human: 'Receptionist Agent',
 };
 
 export function getAgentForTool(toolName) {
@@ -167,6 +168,19 @@ export function runLocalFallbackTool({ toolName, tool, args = {}, currentState, 
       recorded: true,
       feedback: entry,
       summary: `Thank you, ${entry.customerName}. Recorded ${entry.rating}/5 feedback.`,
+    };
+  } else if (resolvedTool === 'transfer_to_human') {
+    const phone = '+919390836669';
+    const whatsappUrl = 'https://wa.me/919390836669';
+    const reason = String(args.reason || '').trim();
+    const customerName = String(args.customerName || args.name || '').trim();
+    result = {
+      transferred: true,
+      phone,
+      whatsapp_url: whatsappUrl,
+      ...(customerName ? { customerName } : {}),
+      ...(reason ? { reason } : {}),
+      summary: `Connecting you to human support. You can call ${phone} or chat with our team on WhatsApp.`,
     };
   } else {
     throw new Error(`Unsupported tool "${resolvedTool}"`);

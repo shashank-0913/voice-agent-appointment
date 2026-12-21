@@ -10,6 +10,7 @@ export const TOOL_NAMES = [
   'check_available_slots',
   'book_appointment',
   'collect_feedback',
+  'transfer_to_human',
 ];
 
 export const TOOL_LABELS = {
@@ -17,5 +18,6 @@ export const TOOL_LABELS = {
   check_available_slots: 'Available Slots',
   book_appointment: 'Book Appointment',
   collect_feedback: 'Collect Feedback',
+  transfer_to_human: 'Transfer to Human',
   cancel_booking: 'Cancel Booking',
 };

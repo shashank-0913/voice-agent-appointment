@@ -579,6 +579,25 @@ const toolHandlers = {
       summary: `Thank you, ${customerName}. Recorded ${rating}/5 feedback.`,
     };
   },
+
+  async transfer_to_human(args = {}) {
+    const phone = (process.env.SUPPORT_PHONE || '+919390836669').trim();
+    const digits = phone.replace(/[^\d]/g, '');
+    const whatsappUrl = (
+      process.env.SUPPORT_WHATSAPP_URL || `https://wa.me/${digits}`
+    ).trim();
+    const reason = String(args.reason || '').trim();
+    const customerName = String(args.customerName || args.name || '').trim();
+
+    return {
+      transferred: true,
+      phone,
+      whatsapp_url: whatsappUrl,
+      ...(customerName ? { customerName } : {}),
+      ...(reason ? { reason } : {}),
+      summary: `Connecting you to human support. You can call ${phone} or chat with our team on WhatsApp.`,
+    };
+  },
 };
 
 export const SUPPORTED_TOOLS = Object.keys(toolHandlers);

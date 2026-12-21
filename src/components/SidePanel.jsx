@@ -38,6 +38,7 @@ const FALLBACK_AGENT_BY_TOOL = {
   book_appointment: 'Scheduler Agent',
   cancel_booking: 'Scheduler Agent',
   collect_feedback: 'Feedback Agent',
+  transfer_to_human: 'Receptionist Agent',
 };
 
 function ActivityTab({ items }) {

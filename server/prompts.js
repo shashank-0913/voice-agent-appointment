@@ -85,6 +85,15 @@ export const TOOL_DESCRIPTIONS = {
       customerName: 'Optional caller name.',
     },
   },
+  transfer_to_human: {
+    name: 'transfer_to_human',
+    agent: 'Receptionist Agent',
+    description: 'Hands the caller off to human support via phone call or WhatsApp.',
+    parameters: {
+      reason: 'Optional brief summary of why the caller requested human support.',
+      customerName: 'Optional caller name.',
+    },
+  },
 };
 
 export const AGENTS = {
@@ -92,7 +101,7 @@ export const AGENTS = {
     id: 'receptionist',
     name: 'Receptionist Agent',
     role: 'Front-desk inquiries, hours, location, and service details',
-    tools: ['get_business_timings'],
+    tools: ['get_business_timings', 'transfer_to_human'],
   },
   scheduler: {
     id: 'scheduler',
@@ -114,6 +123,7 @@ export const TOOL_AGENT_MAP = {
   book_appointment: AGENTS.scheduler.name,
   cancel_booking: AGENTS.scheduler.name,
   collect_feedback: AGENTS.feedback.name,
+  transfer_to_human: AGENTS.receptionist.name,
 };
 
 export function getAgentForTool(toolName) {

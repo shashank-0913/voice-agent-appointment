@@ -18,6 +18,7 @@ import { VoiceOrb } from './components/VoiceOrb';
 import { CallControls } from './components/CallControls';
 import { TranscriptDrawer } from './components/TranscriptDrawer';
 import { SidePanel } from './components/SidePanel';
+import { HandoffCard } from './components/HandoffCard';
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -74,6 +75,7 @@ export default function App() {
   const [statusNote, setStatusNote] = useState('');
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [transcript, setTranscript] = useState([]);
+  const [handoff, setHandoff] = useState(null);
   const simRunCountRef = useRef(0);
   const simAbortRef = useRef(false);
 
@@ -143,6 +145,10 @@ export default function App() {
         setActiveTab(options.focusTab);
       }
 
+      if (toolName === 'transfer_to_human' && response.ok && response.result) {
+        setHandoff(response.result);
+      }
+
       if (!options.keepOrb) {
         setOverrideOrbState(null);
       }
@@ -176,6 +182,12 @@ export default function App() {
       collect_feedback: async (args) => {
         const res = await runTool('collect_feedback', args || {}, 'live', {
           focusTab: 'feedback',
+        });
+        return JSON.stringify(res.ok ? res.result : { error: res.error });
+      },
+      transfer_to_human: async (args) => {
+        const res = await runTool('transfer_to_human', args || {}, 'live', {
+          focusTab: 'activity',
         });
         return JSON.stringify(res.ok ? res.result : { error: res.error });
       },
@@ -413,6 +425,24 @@ export default function App() {
           role: 'agent',
           text: res.result?.summary || 'Recorded your feedback!',
         });
+      } else if (action === 'human') {
+        appendTranscript({
+          role: 'user',
+          text: 'Could I speak with a real person please?',
+        });
+        const res = await runTool(
+          'transfer_to_human',
+          { reason: 'Caller requested human support' },
+          'demo',
+          { focusTab: 'activity', keepOrb: true }
+        );
+        setOverrideOrbState('speaking');
+        appendTranscript({
+          role: 'agent',
+          text:
+            res.result?.summary ||
+            'Connecting you to human support now.',
+        });
       }
 
       setTimeout(() => {
@@ -500,6 +530,7 @@ export default function App() {
     setBackendOnline(res.backendOnline);
     setDashboardState(EMPTY_STATE);
     setTranscript([]);
+    setHandoff(null);
     setActiveTab('activity');
     setStatusNote('Cleared session history.');
   }, []);
@@ -555,6 +586,7 @@ export default function App() {
                     { id: 'slots', label: 'Check slots' },
                     { id: 'book', label: 'Book slot' },
                     { id: 'feedback', label: 'Leave 5★ feedback' },
+                    { id: 'human', label: 'Human support' },
                   ].map((chip) => (
                     <button
                       key={chip.id}
@@ -567,6 +599,11 @@ export default function App() {
                   ))}
                 </div>
               )}
+
+              <HandoffCard
+                handoff={handoff}
+                onDismiss={() => setHandoff(null)}
+              />
             </div>
           </div>
 
