@@ -346,11 +346,11 @@ export default function App() {
       } else if (action === 'slots') {
         appendTranscript({
           role: 'user',
-          text: `What slots are open on ${nextLabel}?`,
+          text: 'What appointment slots do you have available?',
         });
         const res = await runTool(
           'check_available_slots',
-          { date: nextDate, service: 'Initial Consultation' },
+          { service: 'Initial Consultation' },
           'demo',
           { focusTab: 'activity', keepOrb: true }
         );
@@ -360,21 +360,26 @@ export default function App() {
           text: res.result?.summary || 'Checked available slots.',
         });
       } else if (action === 'book') {
-        const slotPool = ['09:30 AM', '10:30 AM', '12:00 PM', '02:00 PM', '03:30 PM', '04:45 PM'];
-        const existing = new Set(
-          stateRef.current.bookings.filter((b) => b.date === nextDate).map((b) => b.time)
+        const slotsRes = await runTool(
+          'check_available_slots',
+          { service: 'Initial Consultation' },
+          'demo',
+          { focusTab: 'activity', keepOrb: true }
         );
-        const freeSlot = slotPool.find((s) => !existing.has(s)) || '04:45 PM';
+        const firstSlot = slotsRes.result?.slots?.[0];
+        const targetDate = firstSlot?.date || slotsRes.result?.date || nextDate;
+        const targetTime = firstSlot?.time || slotsRes.result?.availableSlots?.[0] || '10:00 AM';
         appendTranscript({
           role: 'user',
-          text: `Please book ${freeSlot} on ${nextLabel} for Alex Rivera.`,
+          text: `Please book ${targetTime} on ${targetDate} for Alex Rivera (+1 212-555-0199).`,
         });
         const res = await runTool(
           'book_appointment',
           {
             customerName: 'Alex Rivera',
-            date: nextDate,
-            time: freeSlot,
+            slotId: firstSlot?.id,
+            date: targetDate,
+            time: targetTime,
             service: 'Initial Consultation',
             phone: '+1 (212) 555-0199',
           },
@@ -431,7 +436,9 @@ export default function App() {
 
     const ctx = {
       lastSlots: [],
-      chosenSlot: '10:30 AM',
+      chosenSlot: '10:00 AM',
+      chosenSlotId: null,
+      chosenDate: script.date,
       confirmationCode: null,
     };
 
@@ -454,7 +461,10 @@ export default function App() {
 
           if (step.tool === 'check_available_slots' && res.ok) {
             ctx.lastSlots = res.result?.availableSlots || [];
-            ctx.chosenSlot = ctx.lastSlots[0] || '10:30 AM';
+            const firstSlot = res.result?.slots?.[0];
+            ctx.chosenSlot = firstSlot?.time || ctx.lastSlots[0] || '10:00 AM';
+            ctx.chosenSlotId = firstSlot?.id || null;
+            ctx.chosenDate = firstSlot?.date || res.result?.date || script.date;
           }
           if (step.tool === 'book_appointment' && res.ok) {
             ctx.confirmationCode = res.result?.booking?.confirmationCode || null;

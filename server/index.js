@@ -6,6 +6,7 @@ import {
   SUPPORTED_TOOLS,
   cancelBooking,
   getStateSnapshot,
+  isSupabaseConfigured,
   resetStore,
   runTool,
 } from './tools.js';
@@ -52,6 +53,7 @@ app.get('/api/health', (_req, res) => {
     ok: true,
     service: 'aura-voice-receptionist-api',
     elevenlabsConfigured: hasApiKey && hasAgentId,
+    supabaseConfigured: isSupabaseConfigured,
     supportedTools: SUPPORTED_TOOLS,
     timestamp: new Date().toISOString(),
   });
@@ -67,26 +69,31 @@ app.get('/api/prompts', (_req, res) => {
 /**
  * Current server state for Activity Feed, Bookings, and Feedback tabs
  */
-app.get('/api/state', (_req, res) => {
-  res.json({ ok: true, ...getStateSnapshot() });
+app.get('/api/state', async (_req, res) => {
+  const state = await getStateSnapshot();
+  res.json({ ok: true, ...state });
 });
 
 /**
- * Cancel a booking by ID
+ * Cancel a booking by ID (frees slot back to available in Supabase)
  */
-app.delete('/api/bookings/:id', (req, res) => {
-  const removed = cancelBooking(req.params.id);
-  if (!removed) {
-    return res.status(404).json({ ok: false, error: 'Booking not found.' });
+app.delete('/api/bookings/:id', async (req, res) => {
+  try {
+    const removed = await cancelBooking(req.params.id);
+    if (!removed) {
+      return res.status(404).json({ ok: false, error: 'Booking not found.' });
+    }
+    return res.json({ ok: true, removed, state: await getStateSnapshot() });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
   }
-  return res.json({ ok: true, removed, state: getStateSnapshot() });
 });
 
 /**
- * Reset in-memory dashboard data (useful for repeated demos)
+ * Reset dashboard data (useful for repeated demos)
  */
-app.post('/api/reset', (_req, res) => {
-  const state = resetStore();
+app.post('/api/reset', async (_req, res) => {
+  const state = await resetStore();
   res.json({ ok: true, state });
 });
 
@@ -157,7 +164,7 @@ app.get('/api/get-signed-url', async (_req, res) => {
  * Accepts { toolName, args } (also accepts legacy { tool, args }),
  * calls runTool(toolName, args), and returns the structured log object.
  */
-app.post('/api/agent/tool', (req, res) => {
+app.post('/api/agent/tool', async (req, res) => {
   const { toolName: rawToolName, tool, args = {}, source = 'live' } = req.body || {};
   const toolName = typeof rawToolName === 'string' && rawToolName.trim() ? rawToolName : tool;
 
@@ -170,7 +177,7 @@ app.post('/api/agent/tool', (req, res) => {
   }
 
   try {
-    const structuredLog = runTool(toolName, args, { source });
+    const structuredLog = await runTool(toolName, args, { source });
     return res.json(structuredLog);
   } catch (err) {
     const status = err.statusCode || 500;
@@ -181,7 +188,7 @@ app.post('/api/agent/tool', (req, res) => {
       error: err.message,
       log,
       activity: log,
-      state: getStateSnapshot(),
+      state: await getStateSnapshot(),
     });
   }
 });
@@ -191,13 +198,18 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ ok: false, error: 'API route not found.' });
 });
 
-app.listen(PORT, () => {
-  const configured =
-    isConfiguredApiKey(process.env.ELEVENLABS_API_KEY) &&
-    Boolean(process.env.ELEVENLABS_AGENT_ID?.trim());
-  console.log(
-    `[server] Aura API listening on http://localhost:${PORT} (ElevenLabs: ${
-      configured ? 'configured' : 'demo fallback'
-    })`
-  );
-});
+// Only start the standalone listener outside Vercel serverless runtime
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    const configured =
+      isConfiguredApiKey(process.env.ELEVENLABS_API_KEY) &&
+      Boolean(process.env.ELEVENLABS_AGENT_ID?.trim());
+    console.log(
+      `[server] Aura API listening on http://localhost:${PORT} (ElevenLabs: ${
+        configured ? 'configured' : 'demo fallback'
+      }, Storage: ${isSupabaseConfigured ? 'supabase' : 'memory'})`
+    );
+  });
+}
+
+export default app;

@@ -49,7 +49,7 @@ function makeCode() {
   for (let i = 0; i < 4; i += 1) {
     out += chars[Math.floor(Math.random() * chars.length)];
   }
-  return `AURA-${out}`;
+  return `APT-${out}`;
 }
 
 function makeLocalId(prefix) {
@@ -255,7 +255,7 @@ export function buildSimulationScript(runIndex = 0) {
       {
         type: 'tool',
         tool: 'check_available_slots',
-        args: { date, service: caller.service },
+        args: { service: caller.service },
         targetTab: 'activity',
         delayMs: 700,
       },
@@ -266,10 +266,11 @@ export function buildSimulationScript(runIndex = 0) {
         dynamicText: (ctx) => {
           const slots = ctx.lastSlots || [];
           if (!slots.length) {
-            return `It looks like ${dayLabel} is fully booked right now. Would you like to check another day?`;
+            return `It looks like we're fully booked right now. Would you like to check another day?`;
           }
           const preview = slots.slice(0, 3).join(', ');
-          return `I have ${preview} open on ${dayLabel}. Which slot works, and what name and phone number should I book it under?`;
+          const when = ctx.chosenDate || dayLabel;
+          return `I have ${preview} open on ${when}. Which slot works, and what name and phone number should I book it under?`;
         },
         delayMs: 1050,
       },
@@ -278,7 +279,7 @@ export function buildSimulationScript(runIndex = 0) {
         role: 'user',
         orbState: 'listening',
         dynamicText: (ctx) => {
-          const chosen = ctx.chosenSlot || '10:30 AM';
+          const chosen = ctx.chosenSlot || '10:00 AM';
           return `${chosen} works! My name is ${caller.name} and my number is ${caller.phone}.`;
         },
         delayMs: 900,
@@ -288,8 +289,9 @@ export function buildSimulationScript(runIndex = 0) {
         tool: 'book_appointment',
         dynamicArgs: (ctx) => ({
           customerName: caller.name,
-          date,
-          time: ctx.chosenSlot || '10:30 AM',
+          slotId: ctx.chosenSlotId || undefined,
+          date: ctx.chosenDate || date,
+          time: ctx.chosenSlot || '10:00 AM',
           service: caller.service,
           phone: caller.phone,
           notes: caller.notes,
@@ -302,9 +304,10 @@ export function buildSimulationScript(runIndex = 0) {
         role: 'agent',
         orbState: 'speaking',
         dynamicText: (ctx) => {
-          const code = ctx.confirmationCode || 'AURA-DEMO';
-          const slot = ctx.chosenSlot || '10:30 AM';
-          return `You're all set for ${caller.service} on ${dayLabel} at ${slot}. Your confirmation code is ${code}. How was your call today?`;
+          const code = ctx.confirmationCode || 'APT-DEMO';
+          const slot = ctx.chosenSlot || '10:00 AM';
+          const when = ctx.chosenDate || dayLabel;
+          return `You're all set for ${caller.service} on ${when} at ${slot}. Your booking ID is ${code}. How was your call today?`;
         },
         delayMs: 1150,
       },
