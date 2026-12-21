@@ -64,6 +64,122 @@ function normalizeTime(value) {
   return String(value || '').trim().replace(/\s+/g, ' ').toUpperCase();
 }
 
+function normalizeWhatsAppPhone(rawPhone) {
+  let digits = String(rawPhone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  if (digits.length === 10) return `91${digits}`;
+  return digits;
+}
+
+function isConfiguredSecret(value) {
+  const trimmed = String(value || '').trim();
+  return Boolean(trimmed && !trimmed.startsWith('your_'));
+}
+
+async function sendWhatsAppConfirmation({
+  phone,
+  customerName,
+  bookingId,
+  date,
+  time,
+  service,
+}) {
+  const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
+  const token = (process.env.WHATSAPP_TOKEN || '').trim();
+  const templateName = (process.env.WHATSAPP_TEMPLATE_NAME || 'hello_world').trim();
+  const languageCode = (process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'en_US').trim();
+
+  if (!isConfiguredSecret(phoneNumberId) || !isConfiguredSecret(token)) {
+    return {
+      whatsapp_sent: false,
+      whatsapp_error: {
+        message: 'WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_TOKEN is not configured.',
+      },
+    };
+  }
+
+  const to = normalizeWhatsAppPhone(phone);
+  if (!to || to.length < 10) {
+    return {
+      whatsapp_sent: false,
+      whatsapp_to: to || null,
+      whatsapp_error: {
+        message: 'Invalid phone number for WhatsApp confirmation.',
+      },
+    };
+  }
+
+  const url = `https://graph.facebook.com/v25.0/${phoneNumberId}/messages`;
+  const templatePayload =
+    templateName === 'hello_world'
+      ? {
+          name: 'hello_world',
+          language: { code: languageCode },
+        }
+      : {
+          name: templateName,
+          language: { code: languageCode },
+          components: [
+            {
+              type: 'body',
+              parameters: [
+                { type: 'text', text: customerName },
+                { type: 'text', text: bookingId },
+                { type: 'text', text: date },
+                { type: 'text', text: time },
+                { type: 'text', text: service },
+              ],
+            },
+          ],
+        };
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to,
+        type: 'template',
+        template: templatePayload,
+      }),
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      return {
+        whatsapp_sent: false,
+        whatsapp_to: to,
+        whatsapp_template: templateName,
+        whatsapp_status: response.status,
+        whatsapp_error: data?.error || data || { message: `Meta API returned ${response.status}` },
+      };
+    }
+
+    return {
+      whatsapp_sent: true,
+      whatsapp_to: to,
+      whatsapp_template: templateName,
+      whatsapp_message_id: data?.messages?.[0]?.id || null,
+    };
+  } catch (err) {
+    return {
+      whatsapp_sent: false,
+      whatsapp_to: to,
+      whatsapp_template: templateName,
+      whatsapp_error: {
+        message: err?.message || 'Failed to reach Meta WhatsApp Cloud API.',
+      },
+    };
+  }
+}
+
 function getFallbackSlotsForDate(date) {
   const dayName = getDayNameFromISO(date);
   if (!dayName) return { dayName: 'unknown', closed: false, allSlots: DEFAULT_SLOTS };
@@ -469,12 +585,24 @@ const toolHandlers = {
         notes,
       };
 
+      const whatsapp = await sendWhatsAppConfirmation({
+        phone,
+        customerName,
+        bookingId,
+        date: booking.date,
+        time: booking.time,
+        service,
+      });
+
       return {
         confirmed: true,
         storage: 'supabase',
         booking_id: bookingId,
         booking,
-        summary: `Booked ${service} for ${customerName} on ${booking.date} at ${booking.time}. Booking ID: ${bookingId}.`,
+        ...whatsapp,
+        summary: `Booked ${service} for ${customerName} on ${booking.date} at ${booking.time}. Booking ID: ${bookingId}.${
+          whatsapp.whatsapp_sent ? ' WhatsApp confirmation sent.' : ''
+        }`,
       };
     }
 
