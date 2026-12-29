@@ -9,6 +9,7 @@ import {
   resetStore,
   runTool,
   updateGrievanceStatus,
+  verifyCitizenIdentity,
 } from './tools.js';
 
 dotenv.config();
@@ -77,6 +78,22 @@ app.get('/api/prompts', (_req, res) => {
 app.get('/api/state', async (_req, res) => {
   const state = await getStateSnapshot();
   res.json({ ok: true, ...state });
+});
+
+/**
+ * Simulated prototype OTP verification & masked citizen upsert.
+ * Only accepts / stores doc_type and masked document number (never raw ID).
+ */
+app.post('/api/auth/verify-otp', async (req, res) => {
+  try {
+    const result = await verifyCitizenIdentity(req.body || {});
+    return res.json(result);
+  } catch (err) {
+    return res.status(err.statusCode || 400).json({
+      ok: false,
+      error: err.message || 'Verification failed.',
+    });
+  }
 });
 
 /**

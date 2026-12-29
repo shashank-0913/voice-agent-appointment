@@ -36,6 +36,12 @@ import { PortalHeader } from './components/PortalHeader';
 import { ScamAlertBanner } from './components/ScamAlertBanner';
 import { SchemeDetailModal } from './components/SchemeDetailModal';
 import { VoiceAssistantDrawer } from './components/VoiceAssistantDrawer';
+import { LoginGate } from './components/LoginGate';
+import {
+  clearSavedSession,
+  loadSavedSession,
+  saveSession,
+} from './lib/identity';
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -91,6 +97,9 @@ const CATEGORY_MAP = {
 };
 
 export default function App() {
+  const [session, setSession] = useState(() => loadSavedSession());
+  const verifiedPhone = session?.phone || '9390836669';
+
   const [language, setLanguage] = useState('en');
   const t = UI_COPY[language] || UI_COPY.en;
 
@@ -382,6 +391,8 @@ export default function App() {
             gender: 'female',
             category: 'widow, senior',
             has_school_child: true,
+            phone: verifiedPhone,
+            family_alert_phone: verifiedPhone,
             village_or_ward: 'Seethammadhara Ward #42',
             district: 'Visakhapatnam',
           },
@@ -423,7 +434,7 @@ export default function App() {
           'book_office_slot',
           {
             citizen_name: 'Lakshmi Devi',
-            phone: '9390836669',
+            phone: verifiedPhone,
             office_type: 'Grama/Ward Sachivalayam',
             office_name: 'Ward Sachivalayam #42 — Seethammadhara',
             service_type: 'NTR Bharosa Pension Application',
@@ -443,7 +454,7 @@ export default function App() {
           'trigger_scam_alert',
           {
             caller_name: 'Lakshmi Devi',
-            family_phone: '9390836669',
+            family_phone: verifiedPhone,
             scam_summary: 'Caller demanded OTP and fee citing fake pension freeze.',
           },
           'demo',
@@ -457,7 +468,7 @@ export default function App() {
         setOverrideOrbState((cur) => (cur === 'speaking' ? null : cur));
       }, 1100);
     },
-    [appendTranscript, runTool]
+    [appendTranscript, runTool, verifiedPhone]
   );
 
   // Full 5-tool Telugu/Tenglish Simulation
@@ -467,7 +478,7 @@ export default function App() {
     setIsSimulating(true);
     setStatusNote('Running full 5-tool Sahayak AI simulation…');
 
-    const steps = buildSahayakSimulationScript();
+    const steps = buildSahayakSimulationScript(verifiedPhone);
     const ctx = { chosenSlot: '10:30 AM', bookingId: 'SHY-1042' };
 
     try {
@@ -507,7 +518,7 @@ export default function App() {
       setIsSimulating(false);
       setOverrideOrbState(null);
     }
-  }, [appendTranscript, runTool]);
+  }, [appendTranscript, runTool, verifiedPhone]);
 
   const handleUpdateGrievanceStatus = useCallback(async (id, status) => {
     const res = await patchGrievanceStatus(id, status, stateRef.current);
@@ -523,7 +534,7 @@ export default function App() {
         'book_office_slot',
         {
           citizen_name: scheme.citizen_name || 'Citizen',
-          phone: '9390836669',
+          phone: verifiedPhone,
           office_type:
             scheme.code === 'SADAREM' || scheme.scheme_code === 'SADAREM'
               ? 'MeeSeva'
@@ -535,7 +546,7 @@ export default function App() {
         { focusView: 'applications' }
       );
     },
-    [runTool]
+    [runTool, verifiedPhone]
   );
 
   const handleReset = useCallback(async () => {
@@ -699,6 +710,32 @@ export default function App() {
     dashboardState.activity.length > 0 ||
     transcript.length > 0;
 
+  const handleVerifiedLogin = useCallback((nextSession) => {
+    const saved = saveSession(nextSession);
+    setSession(saved);
+    refreshState();
+  }, [refreshState]);
+
+  const handleLogout = useCallback(async () => {
+    simAbortRef.current = true;
+    setIsSimulating(false);
+    setAssistantOpen(false);
+    if (isLiveConnected) {
+      try {
+        await conversation.endSession();
+      } catch {
+        // Ignore endSession errors on logout
+      }
+    }
+    setDemoCallActive(false);
+    clearSavedSession();
+    setSession(null);
+  }, [conversation, isLiveConnected]);
+
+  if (!session) {
+    return <LoginGate onVerified={handleVerifiedLogin} />;
+  }
+
   return (
     <div className="min-h-screen bg-[#F9FAFB] text-[#111827] flex flex-col">
       {/* Top Scam Alert Banner (Supabase Realtime HIGH RISK) */}
@@ -722,6 +759,8 @@ export default function App() {
         hasData={hasData}
         isSimulating={isSimulating}
         onReset={handleReset}
+        session={session}
+        onLogout={handleLogout}
       />
 
       {/* Main Portal Body */}
@@ -729,10 +768,18 @@ export default function App() {
         {/* Hero Greeting */}
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-[26px] sm:text-[28px] font-bold tracking-tight text-[#111827]">
-              {t.greeting}
-            </h1>
-            <p className="mt-1 text-sm text-[#6B7280]">{t.subtitle}</p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-[26px] sm:text-[28px] font-bold tracking-tight text-[#111827]">
+                {t.greeting}
+              </h1>
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-emerald-700">
+                {session.doc_type} • {session.doc_masked}
+              </span>
+            </div>
+            <p className="mt-1 text-sm text-[#6B7280]">
+              {t.subtitle} · Verified mobile{' '}
+              <span className="font-mono text-[#374151]">{session.phone_masked}</span>
+            </p>
           </div>
           <button
             type="button"

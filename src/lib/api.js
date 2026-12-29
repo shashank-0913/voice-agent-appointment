@@ -106,6 +106,41 @@ export async function patchGrievanceStatus(id, status, currentState) {
   }
 }
 
+export async function verifyCitizenOtp({ doc_type, doc_masked, phone, otp, full_name }) {
+  try {
+    const res = await fetch(buildUrl('/api/auth/verify-otp'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ doc_type, doc_masked, phone, otp, full_name }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { ok: false, error: data.error || 'OTP verification failed.' };
+    }
+    return data;
+  } catch {
+    // Graceful offline demo fallback when API server is not reachable
+    if (String(otp || '').replace(/\D/g, '') !== '123456') {
+      return { ok: false, error: 'Invalid OTP. For this prototype demo, enter 123456.' };
+    }
+    const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
+    return {
+      ok: true,
+      storage: 'local-demo',
+      session: {
+        citizen_id: `cit_local_${Date.now()}`,
+        full_name: full_name || 'Citizen',
+        doc_type,
+        doc_masked,
+        phone: cleanPhone,
+        phone_masked: `+91 ••••••${cleanPhone.slice(-4)}`,
+        mobile_verified: true,
+        verified_at: new Date().toISOString(),
+      },
+    };
+  }
+}
+
 export async function resetAllState() {
   try {
     const res = await fetch(buildUrl('/api/reset'), { method: 'POST' });

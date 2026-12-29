@@ -423,6 +423,131 @@ export async function updateGrievanceStatus(id, status) {
   return found;
 }
 
+/**
+ * Simulated prototype OTP verification & masked citizen upsert.
+ * Never persists raw Aadhaar/PAN/Passport numbers — only doc_type & doc_masked.
+ */
+export async function verifyCitizenIdentity({
+  doc_type,
+  doc_masked,
+  phone,
+  otp,
+  full_name = 'Citizen',
+}) {
+  const expectedOtp = (process.env.DEMO_OTP || '123456').trim();
+  const submittedOtp = String(otp || '').replace(/\D/g, '');
+  if (submittedOtp !== expectedOtp) {
+    const err = new Error('Invalid OTP. For this prototype demo, enter 123456.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const allowedTypes = ['AADHAAR', 'PAN', 'PASSPORT'];
+  const normalizedType = allowedTypes.includes(String(doc_type || '').toUpperCase())
+    ? String(doc_type).toUpperCase()
+    : 'AADHAAR';
+
+  // Defensive masking in case a caller ever accidentally sends an unmasked string
+  const rawMasked = String(doc_masked || '').trim();
+  const safeMasked = rawMasked.includes('X')
+    ? rawMasked
+    : normalizedType === 'AADHAAR'
+    ? `XXXX-XXXX-${rawMasked.replace(/\D/g, '').slice(-4).padStart(4, '0')}`
+    : `XXXXXX${rawMasked.slice(-4).padStart(4, '0')}`;
+
+  const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
+  if (!/^[6-9][0-9]{9}$/.test(cleanPhone)) {
+    const err = new Error('Enter a valid 10-digit Indian mobile number.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const phoneMasked = `+91 ••••••${cleanPhone.slice(-4)}`;
+  const verifiedAt = new Date().toISOString();
+  const safeName = String(full_name || 'Citizen').trim() || 'Citizen';
+
+  let citizen = null;
+  let storage = 'memory';
+
+  if (supabase) {
+    storage = 'supabase';
+    // Check for existing citizen record with this phone number
+    const { data: existing } = await supabase
+      .from('citizens')
+      .select('*')
+      .eq('phone', cleanPhone)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const richFields = {
+      full_name: existing?.full_name || safeName,
+      phone: cleanPhone,
+      category: existing?.category || `Verified Prototype (${normalizedType} • ${safeMasked})`,
+      doc_type: normalizedType,
+      doc_masked: safeMasked,
+      mobile_verified: true,
+    };
+
+    const attempt = existing
+      ? await supabase.from('citizens').update(richFields).eq('id', existing.id).select().single()
+      : await supabase.from('citizens').insert(richFields).select().single();
+
+    if (!attempt.error && attempt.data) {
+      citizen = attempt.data;
+    } else {
+      // Graceful fallback if doc_type / doc_masked / mobile_verified columns are not yet migrated
+      const fallbackFields = {
+        full_name: existing?.full_name || safeName,
+        phone: cleanPhone,
+        category: existing?.category || `Verified Prototype (${normalizedType} • ${safeMasked})`,
+      };
+      const fallbackAttempt = existing
+        ? await supabase
+            .from('citizens')
+            .update(fallbackFields)
+            .eq('id', existing.id)
+            .select()
+            .single()
+        : await supabase.from('citizens').insert(fallbackFields).select().single();
+
+      if (fallbackAttempt.error) {
+        console.warn('[supabase] Citizen upsert fallback warning:', fallbackAttempt.error.message);
+      } else {
+        citizen = fallbackAttempt.data;
+      }
+    }
+  } else {
+    citizen = {
+      id: makeId('cit'),
+      full_name: safeName,
+      phone: cleanPhone,
+      category: `Verified Prototype (${normalizedType} • ${safeMasked})`,
+      doc_type: normalizedType,
+      doc_masked: safeMasked,
+      mobile_verified: true,
+      created_at: verifiedAt,
+    };
+    store.citizens.unshift(citizen);
+  }
+
+  return {
+    ok: true,
+    storage,
+    citizen,
+    session: {
+      citizen_id: citizen?.id || null,
+      full_name: citizen?.full_name || safeName,
+      doc_type: normalizedType,
+      doc_masked: safeMasked,
+      phone: cleanPhone,
+      phone_masked: phoneMasked,
+      mobile_verified: true,
+      verified_at: verifiedAt,
+    },
+  };
+}
+
 export async function resetStore() {
   store.households = [];
   store.citizens = [];

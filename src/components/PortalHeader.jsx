@@ -1,5 +1,5 @@
-import React from 'react';
-import { Bell, Globe, RotateCcw, Shield } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Bell, Globe, LogOut, RotateCcw, Shield, ShieldCheck } from 'lucide-react';
 import { LANGUAGE_OPTIONS } from '../lib/i18n';
 
 export function PortalHeader({
@@ -11,7 +11,24 @@ export function PortalHeader({
   hasData,
   isSimulating,
   onReset,
+  session,
+  onLogout,
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const avatarLetter = (session?.full_name || 'C').trim()[0]?.toUpperCase() || 'C';
+
   return (
     <header className="sticky top-0 z-30 h-16 w-full border-b border-[#E5E7EB] bg-white">
       <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
@@ -30,9 +47,8 @@ export function PortalHeader({
           </div>
         </div>
 
-        {/* Right: Language Dropdown + Notification Bell + Avatar + Reset */}
+        {/* Right: Language Dropdown + Sync Pill + Bell + Avatar Menu (with Logout) */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {/* Language switcher */}
           <label className="relative inline-flex items-center rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] transition cursor-pointer">
             <Globe className="h-3.5 w-3.5 text-[#6B7280] mr-1.5 shrink-0" />
             <select
@@ -52,7 +68,6 @@ export function PortalHeader({
             </span>
           </label>
 
-          {/* Subtle sync indicator dot on desktop */}
           <span
             title={
               syncStatus === 'realtime-live'
@@ -81,7 +96,6 @@ export function PortalHeader({
             </span>
           </span>
 
-          {/* Notification bell with orange unread dot */}
           <button
             type="button"
             onClick={onBellClick}
@@ -95,29 +109,71 @@ export function PortalHeader({
             )}
           </button>
 
-          {/* User / Officer Avatar */}
-          <div className="flex items-center gap-2 pl-1">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1E3A5F] text-xs font-semibold text-white">
-              S
-            </div>
-            <span className="hidden sm:inline text-xs font-medium text-[#374151]">
-              Citizen
-            </span>
-          </div>
-
-          {/* Compact Reset button */}
-          {hasData && (
+          {/* Avatar dropdown menu with verified masked ID & Logout */}
+          <div className="relative" ref={menuRef}>
             <button
               type="button"
-              onClick={onReset}
-              disabled={isSimulating}
-              title="Reset prototype records"
-              aria-label="Reset prototype records"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] transition disabled:opacity-40"
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-expanded={menuOpen}
+              aria-label="Account menu"
+              className="flex items-center gap-2 rounded-full pl-1 pr-2 py-1 hover:bg-[#F3F4F6] transition"
             >
-              <RotateCcw className="h-4 w-4" />
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1E3A5F] text-xs font-semibold text-white">
+                {avatarLetter}
+              </div>
+              <span className="hidden sm:inline text-xs font-medium text-[#374151]">
+                {session?.full_name || 'Citizen'}
+              </span>
             </button>
-          )}
+
+            {menuOpen && (
+              <div className="absolute right-0 mt-2 w-64 rounded-xl border border-[#E5E7EB] bg-white p-2 shadow-lg animate-fade-in z-40">
+                <div className="rounded-lg bg-[#F9FAFB] px-3 py-2.5">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#111827]">
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <span>Verified Citizen Session</span>
+                  </div>
+                  {session?.doc_masked && (
+                    <p className="mt-1 font-mono text-[11px] text-[#4B5563]">
+                      {session.doc_type} • {session.doc_masked}
+                    </p>
+                  )}
+                  {session?.phone_masked && (
+                    <p className="font-mono text-[11px] text-[#6B7280]">
+                      {session.phone_masked}
+                    </p>
+                  )}
+                </div>
+
+                {hasData && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onReset();
+                    }}
+                    disabled={isSimulating}
+                    className="mt-1.5 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#374151] hover:bg-[#F3F4F6] transition disabled:opacity-40"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reset Prototype Records
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onLogout();
+                  }}
+                  className="mt-0.5 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 transition"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Logout
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </header>

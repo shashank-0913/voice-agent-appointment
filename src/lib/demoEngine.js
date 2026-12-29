@@ -284,7 +284,8 @@ export function runLocalFallbackTool({
   };
 }
 
-export function buildSahayakSimulationScript() {
+export function buildSahayakSimulationScript(verifiedPhone = '9390836669') {
+  const phone = String(verifiedPhone || '9390836669').replace(/\D/g, '').slice(-10) || '9390836669';
   return [
     {
       type: 'say',
@@ -309,7 +310,7 @@ export function buildSahayakSimulationScript() {
         gender: 'female',
         category: 'widow, senior',
         has_school_child: true,
-        phone: '9390836669',
+        phone,
         village_or_ward: 'Seethammadhara Ward #42',
         district: 'Visakhapatnam',
         available_docs: ['Aadhaar Card'],
@@ -354,7 +355,7 @@ export function buildSahayakSimulationScript() {
       type: 'say',
       role: 'user',
       orbState: 'listening',
-      text: 'Repu Ward Sachivalayam lo appointment kavali, na number 9390836669.',
+      text: `Repu Ward Sachivalayam lo appointment kavali, na number ${phone}.`,
       delayMs: 900,
     },
     {
@@ -372,7 +373,7 @@ export function buildSahayakSimulationScript() {
       toolName: 'book_office_slot',
       dynamicArgs: (ctx) => ({
         citizen_name: 'Lakshmi Devi',
-        phone: '9390836669',
+        phone,
         office_type: 'Grama/Ward Sachivalayam',
         office_name: 'Ward Sachivalayam #42 — Seethammadhara',
         service_type: 'NTR Bharosa Pension Application',
@@ -401,7 +402,7 @@ export function buildSahayakSimulationScript() {
       toolName: 'trigger_scam_alert',
       args: {
         caller_name: 'Lakshmi Devi',
-        family_phone: '9390836669',
+        family_phone: phone,
         scam_summary: 'Unknown caller threatened pension KYC freeze and demanded OTP + fee.',
       },
       targetTab: 'welfare',
