@@ -106,7 +106,7 @@ function SoundwaveIcon({ active = false }) {
           width="2.6"
           height={h}
           rx="1.3"
-          fill={active ? '#059669' : '#2563EB'}
+          fill={active ? '#059669' : '#FFFFFF'}
           className={active ? 'animate-pulse' : ''}
           style={active ? { animationDelay: `${i * 0.09}s` } : undefined}
         />
@@ -415,27 +415,27 @@ export function SahayaDashboard({
       />
 
       {/* 1. TOP HEADER BAR */}
-      <header className="sticky top-0 z-30 border-b border-white/25 bg-white/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#2D2D35]/95 backdrop-blur-md">
         <div className="mx-auto flex h-[60px] max-w-[1180px] items-center justify-between gap-3 px-4 sm:px-6">
           {/* Left: Sahaya Logo + Divider + Govt of Andhra Pradesh Emblem */}
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex items-center gap-2 shrink-0">
               <SahayaLogoMark />
               <div className="leading-tight">
-                <div className="text-[19px] font-extrabold tracking-tight text-[#8F74C9]">
+                <div className="text-[19px] font-extrabold tracking-tight text-white">
                   Your&apos;sమిత్ర
                 </div>
-                <div className="text-[10px] font-semibold text-[#475569] tracking-tight">
+                <div className="text-[10px] font-semibold text-white/80 tracking-tight">
                   {t.tagline}
                 </div>
               </div>
             </div>
 
-            <span className="hidden sm:block h-8 w-px bg-[#CBD5E1] mx-1" />
+            <span className="hidden sm:block h-8 w-px bg-white/20 mx-1" />
 
             <div className="hidden sm:flex items-center gap-2 min-w-0">
               <GovernmentEmblem />
-              <span className="text-[11px] font-semibold leading-tight text-[#1E293B] max-w-[120px]">
+              <span className="text-[11px] font-semibold leading-tight text-white max-w-[120px]">
                 {t.govLabel}
               </span>
             </div>
@@ -446,7 +446,7 @@ export function SahayaDashboard({
             <div
               role="group"
               aria-label="Language toggle"
-              className="inline-flex items-center rounded-full border border-[#CBD5E1] bg-white p-0.5 shadow-sm"
+              className="inline-flex items-center rounded-full border border-white/15 bg-[#3A3A44] p-0.5 shadow-sm"
             >
               {[
                 { id: 'te', label: 'తెలుగు' },
@@ -462,7 +462,7 @@ export function SahayaDashboard({
                     className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
                       active
                         ? 'bg-[#D6C6F2] text-[#2E1065] shadow-sm'
-                        : 'text-[#334155] hover:text-[#5B21B6]'
+                        : 'text-white hover:text-[#D4C4FB]'
                     }`}
                   >
                     {opt.label}
@@ -476,7 +476,7 @@ export function SahayaDashboard({
               onClick={() => setFontScaleIdx((i) => (i + 1) % FONT_SCALES.length)}
               title="Toggle font size"
               aria-label="Toggle font size"
-              className="inline-flex h-8 min-w-[2.25rem] items-center justify-center rounded-full border border-[#CBD5E1] bg-white px-2 text-xs font-bold text-[#0B3B8C] hover:bg-[#EFF6FF] transition"
+              className="inline-flex h-8 min-w-[2.25rem] items-center justify-center rounded-full border border-white/15 bg-[#3A3A44] px-2 text-xs font-bold text-white hover:bg-[#464652] transition"
             >
               A±
             </button>
@@ -486,7 +486,7 @@ export function SahayaDashboard({
               onClick={onLogout}
               title={t.logout}
               aria-label={t.logout}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white px-3 text-[11px] font-semibold text-[#475569] hover:border-red-300 hover:bg-red-50 hover:text-red-600 transition"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/15 bg-[#3A3A44] px-3 text-[11px] font-semibold text-white hover:border-red-400/50 hover:bg-red-500/20 hover:text-red-200 transition"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{t.logout}</span>
@@ -566,7 +566,7 @@ export function SahayaDashboard({
               </button>
 
               <div className="relative -mt-4 z-10 flex items-center">
-                <span className="inline-flex items-center rounded-full border border-[#D8B4F8] bg-[#E8DCFA] px-4 py-1 text-xs font-bold text-[#2E1065] shadow-[0_4px_14px_-2px_rgba(195,177,225,0.55)]">
+                <span className="inline-flex items-center rounded-full border border-white/20 bg-[#3A3A44] px-4 py-1 text-xs font-bold text-white shadow-[0_4px_14px_-2px_rgba(0,0,0,0.45)]">
                   {micLabel}
                 </span>
                 <SparkRays className="ml-1 -mt-2 h-5 w-5" />
@@ -577,23 +577,23 @@ export function SahayaDashboard({
               <button
                 type="button"
                 onClick={onOpenAssistant}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#BFDBFE] bg-white/90 px-3 py-1 text-[11px] font-semibold text-[#0B3B8C] shadow-sm hover:bg-white transition"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#3A3A44] px-3 py-1 text-[11px] font-semibold text-white shadow-sm hover:bg-[#464652] transition"
               >
-                <Sparkles className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                <Sparkles className="h-3.5 w-3.5 text-white" />
                 Demo / Transcript
               </button>
             </div>
           </div>
 
-          {/* Centered White Voice Prompt Pill */}
+          {/* Centered Voice Prompt Pill */}
           <div className="mt-3.5 flex justify-center items-center gap-2">
             <button
               type="button"
               onClick={onToggleVoice}
-              className="inline-flex w-full max-w-[680px] items-center justify-center gap-3 rounded-xl border border-[#BFDBFE] bg-white/95 px-5 py-2.5 shadow-[0_4px_16px_-6px_rgba(11,59,140,0.18)] hover:border-[#2563EB] transition"
+              className="inline-flex w-full max-w-[680px] items-center justify-center gap-3 rounded-xl border border-white/15 bg-[#3A3A44]/95 px-5 py-2.5 shadow-[0_4px_18px_-6px_rgba(0,0,0,0.5)] hover:border-[#D4C4FB]/60 transition"
             >
               <SoundwaveIcon active={isCallActive || isSimulating} />
-              <span className="text-sm sm:text-[15px] font-semibold text-[#1E293B] truncate">
+              <span className="text-sm sm:text-[15px] font-semibold text-white truncate">
                 {livePromptText}
               </span>
             </button>
@@ -602,7 +602,7 @@ export function SahayaDashboard({
               onClick={() => speakTelugu(livePromptText)}
               title="Read prompt aloud"
               aria-label="Read prompt aloud"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#BFDBFE] bg-white/95 text-[#1D4ED8] shadow-[0_4px_16px_-6px_rgba(11,59,140,0.18)] hover:bg-[#EFF6FF] transition"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-[#3A3A44]/95 text-white shadow-[0_4px_18px_-6px_rgba(0,0,0,0.5)] hover:bg-[#464652] transition"
             >
               <Volume2 className="h-5 w-5" />
             </button>
@@ -738,7 +738,7 @@ export function SahayaDashboard({
                     className={`rounded-full px-3 py-1 text-[11px] font-semibold transition whitespace-nowrap ${
                       active
                         ? 'bg-gradient-to-r from-[#CBB6F2] to-[#D8C8F7] text-[#2E1065] shadow-sm'
-                        : 'border border-[#CBD5E1] bg-white text-[#334155] hover:border-[#C3B1E1] hover:text-[#4C1D95]'
+                        : 'border border-white/15 bg-[#3A3A44] text-white hover:border-[#D4C4FB]/60 hover:text-white'
                     }`}
                   >
                     {cat.id === 'all' ? `${label} (${count})` : label}
@@ -748,13 +748,13 @@ export function SahayaDashboard({
             </div>
 
             <div className="relative w-full lg:w-64 shrink-0">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#94A3B8]" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/70" />
               <input
                 type="text"
                 value={schemeSearch}
                 onChange={(e) => setSchemeSearch(e.target.value)}
                 placeholder={t.searchPlaceholder || 'Search schemes...'}
-                className="h-9 w-full rounded-full border border-[#CBD5E1] bg-white pl-8 pr-3.5 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/15"
+                className="h-9 w-full rounded-full border border-white/15 bg-[#3A3A44] pl-8 pr-3.5 text-xs text-white placeholder:text-white/60 focus:border-[#D4C4FB] focus:outline-none focus:ring-2 focus:ring-[#D4C4FB]/25"
               />
             </div>
           </div>
@@ -768,15 +768,15 @@ export function SahayaDashboard({
               return (
                 <div
                   key={scheme.id}
-                  className="flex flex-col rounded-2xl border border-white/50 bg-white/95 backdrop-blur-sm p-4 shadow-[0_8px_24px_-8px_rgba(15,10,40,0.45)] hover:border-purple-300 transition"
+                  className="flex flex-col rounded-2xl border border-white/10 bg-[#2D2D35]/95 backdrop-blur-sm p-4 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.48)] hover:border-[#D4C4FB]/50 transition"
                 >
                   <div className="flex items-start gap-3">
                     <SchemeAvatar kind={scheme.iconKind} />
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-[13.5px] font-extrabold text-[#0F172A] leading-snug line-clamp-2 min-h-[2.3rem]">
+                      <h3 className="text-[13.5px] font-extrabold text-white leading-snug line-clamp-2 min-h-[2.3rem]">
                         {title}
                       </h3>
-                      <p className="mt-1 text-[14px] font-extrabold text-[#0B3B8C]">
+                      <p className="mt-1 text-[14px] font-extrabold text-white">
                         {amount}
                       </p>
                       <span
@@ -808,7 +808,7 @@ export function SahayaDashboard({
           </div>
 
           {filteredSchemes.length === 0 && (
-            <div className="mt-4 rounded-2xl border border-dashed border-white/40 bg-white/90 backdrop-blur-sm py-10 text-center text-sm text-[#475569]">
+            <div className="mt-4 rounded-2xl border border-dashed border-white/20 bg-[#2D2D35]/95 backdrop-blur-sm py-10 text-center text-sm text-white">
               No schemes matched your search. Clear the filter to view all 18 schemes.
             </div>
           )}
@@ -830,25 +830,25 @@ export function SahayaDashboard({
               type="button"
               onClick={handleSendSummary}
               disabled={sendingSummary}
-              className="inline-flex h-11 items-center gap-2 rounded-full border-2 border-[#0E4194]/40 bg-white px-7 text-sm font-semibold text-[#0B3B8C] hover:bg-[#EFF6FF] transition disabled:opacity-50"
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-white/20 bg-[#3A3A44] px-7 text-sm font-semibold text-white hover:bg-[#464652] transition disabled:opacity-50"
             >
-              <MessageSquare className="h-4 w-4 text-[#0E4194]" />
+              <MessageSquare className="h-4 w-4 text-white" />
               <span>{sendingSummary ? t.sendingSummary : t.sendSummary}</span>
             </button>
           </div>
         </section>
 
         {/* RECENT CALL OUTCOMES TABLE (ExoCall call_logs) */}
-        <section className="rounded-2xl border border-white/50 bg-white/95 backdrop-blur-sm shadow-[0_8px_24px_-8px_rgba(15,10,40,0.45)] overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5">
+        <section className="rounded-2xl border border-white/10 bg-[#2D2D35]/95 backdrop-blur-sm shadow-[0_8px_24px_-8px_rgba(0,0,0,0.48)] overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#33333D] px-5 py-3.5">
             <div className="flex items-center gap-2">
-              <Phone className="h-4 w-4 text-[#0E4194]" />
-              <h2 className="text-sm font-bold text-[#0F172A]">{co.title}</h2>
-              <span className="rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 text-[10.5px] font-semibold text-[#1D4ED8]">
+              <Phone className="h-4 w-4 text-[#D4C4FB]" />
+              <h2 className="text-sm font-bold text-white">{co.title}</h2>
+              <span className="rounded-full bg-[#3A3A44] border border-white/15 px-2 py-0.5 text-[10.5px] font-semibold text-white">
                 {(dashboardState.call_logs || []).length}
               </span>
             </div>
-            <span className="text-[11px] font-medium text-[#64748B]">
+            <span className="text-[11px] font-medium text-white/75">
               {co.subtitle}
             </span>
           </div>
@@ -856,12 +856,12 @@ export function SahayaDashboard({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E2E8F0] bg-white text-[#475569] text-xs font-semibold">
+                <tr className="border-b border-white/10 bg-[#33333D] text-white text-xs font-semibold">
                   <th className="p-3.5">{co.phone}</th>
                   <th className="p-3.5">{co.scheme}</th>
                   <th className="p-3.5">{co.status}</th>
                   <th className="p-3.5">{co.nextSteps}</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600">
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-white">
                     {co.submittedForm}
                   </th>
                 </tr>
@@ -871,7 +871,7 @@ export function SahayaDashboard({
                   <tr>
                     <td
                       colSpan={5}
-                      className="p-8 text-center text-xs text-[#64748B]"
+                      className="p-8 text-center text-xs text-white/75"
                     >
                       {co.empty}
                     </td>
@@ -897,15 +897,15 @@ export function SahayaDashboard({
                     return (
                       <tr
                         key={log.id}
-                        className="border-b border-[#F1F5F9] last:border-b-0 align-top hover:bg-[#F8FAFC]/60 transition"
+                        className="border-b border-white/10 last:border-b-0 align-top hover:bg-[#3A3A44]/50 transition"
                       >
-                        <td className="p-3.5 font-mono text-xs text-[#0F172A] whitespace-nowrap">
+                        <td className="p-3.5 font-mono text-xs text-white whitespace-nowrap">
                           {log.phone || '—'}
                         </td>
-                        <td className="p-3.5 text-xs font-semibold text-[#0F172A] whitespace-nowrap">
+                        <td className="p-3.5 text-xs font-semibold text-white whitespace-nowrap">
                           <div>{schemeLabel}</div>
                           {log.application_status?.toUpperCase() === 'APPLIED' && (
-                            <p className="mt-1 text-xs font-semibold text-blue-700 font-mono">
+                            <p className="mt-1 text-xs font-semibold text-[#D4C4FB] font-mono">
                               ✅ {co.applied} — ID: {log.application_id}
                             </p>
                           )}
@@ -927,19 +927,19 @@ export function SahayaDashboard({
                             </span>
                           )}
                         </td>
-                        <td className="p-3.5 text-xs text-[#334155] max-w-md whitespace-pre-line leading-relaxed">
+                        <td className="p-3.5 text-xs text-white max-w-md whitespace-pre-line leading-relaxed">
                           {statusKey === 'REJECTED' ? (
                             <>
-                              <p className="font-semibold text-red-700">
+                              <p className="font-semibold text-red-300">
                                 {co.whyRejected}:{' '}
                                 {log.rejection_reason || 'Eligibility criteria not met.'}
                               </p>
-                              <p className="mt-1 text-[#475569]">
+                              <p className="mt-1 text-white/90">
                                 {co.nextStepLabel}: {nextStepsText}
                               </p>
                             </>
                           ) : (
-                            <p className="text-emerald-800">{nextStepsText}</p>
+                            <p className="text-white">{nextStepsText}</p>
                           )}
                         </td>
                         <td className="px-4 py-3 text-sm whitespace-nowrap">
@@ -947,12 +947,12 @@ export function SahayaDashboard({
                             <button
                               type="button"
                               onClick={() => setSelectedApplication(log)}
-                              className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition"
+                              className="rounded-md bg-[#D2C1F5] px-3 py-1.5 text-xs font-semibold text-[#2E1065] hover:bg-[#C3B1E1] transition"
                             >
                               {co.viewForm} ({log.application_id})
                             </button>
                           ) : (
-                            <span className="text-xs text-gray-400">—</span>
+                            <span className="text-xs text-white/50">—</span>
                           )}
                         </td>
                       </tr>

@@ -1173,7 +1173,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => setFormDrawerOpen(true)}
-          className="fixed bottom-5 left-5 z-30 inline-flex h-10 items-center gap-2 rounded-full border border-[#BFDBFE] bg-white px-4 text-xs font-semibold text-[#0B3B8C] shadow-md hover:bg-[#EFF6FF] transition"
+          className="fixed bottom-5 left-5 z-30 inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-[#3A3A44] px-4 text-xs font-semibold text-white shadow-lg hover:bg-[#464652] transition"
         >
           <span>Live Application Form</span>
         </button>
