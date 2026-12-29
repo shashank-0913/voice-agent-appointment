@@ -243,6 +243,29 @@ export async function sendCitizenSummary({ phone, schemes, missingTotal, languag
   }
 }
 
+export async function confirmSlotBookingWhatsApp(payload) {
+  try {
+    const res = await fetch(buildUrl('/api/bookings/confirm'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      return {
+        ok: false,
+        error: data.error || `Booking confirmation failed (HTTP ${res.status})`,
+      };
+    }
+    return data;
+  } catch (err) {
+    return {
+      ok: false,
+      error: err?.message || 'Unable to reach /api/bookings/confirm.',
+    };
+  }
+}
+
 export async function resetAllState() {
   try {
     const res = await fetch(buildUrl('/api/reset'), { method: 'POST' });

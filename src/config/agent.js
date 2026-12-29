@@ -10,6 +10,7 @@ export const TOOL_NAMES = [
   'draft_rejection_grievance',
   'check_available_slots',
   'book_office_slot',
+  'send_slot_booking_whatsapp',
   'trigger_scam_alert',
 ];
 
@@ -18,8 +19,10 @@ export const TOOL_LABELS = {
   draft_rejection_grievance: 'Rejection Grievance',
   check_available_slots: 'Office Slots',
   book_office_slot: 'Book Office Slot',
+  send_slot_booking_whatsapp: 'WhatsApp Slot Confirmation',
   trigger_scam_alert: 'Scam Alert',
   update_grievance_status: 'Grievance Review',
+  update_appointment_status: 'Token Status',
 };
 
 export const TOOL_AGENT_MAP = {
@@ -27,8 +30,10 @@ export const TOOL_AGENT_MAP = {
   draft_rejection_grievance: 'Grievance Agent',
   check_available_slots: 'Scheduler Agent',
   book_office_slot: 'Scheduler Agent',
+  send_slot_booking_whatsapp: 'Scheduler Agent',
   trigger_scam_alert: 'Safety Agent',
   update_grievance_status: 'Grievance Agent',
+  update_appointment_status: 'Scheduler Agent',
 };
 
 export const PROTOTYPE_BADGE_TEXT = 'Simulated / Prototype';

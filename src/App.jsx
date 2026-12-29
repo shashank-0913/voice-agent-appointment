@@ -27,6 +27,7 @@ import {
   patchGrievanceStatus,
   resetAllState,
   sendCitizenSummary,
+  confirmSlotBookingWhatsApp,
 } from './lib/api';
 import { buildSahayakSimulationScript } from './lib/demoEngine';
 import { DEFAULT_SCHEMES, UI_COPY } from './lib/i18n';
@@ -183,6 +184,7 @@ export default function App() {
   const [overrideOrbState, setOverrideOrbState] = useState(null);
   const [statusNote, setStatusNote] = useState('');
   const [transcript, setTranscript] = useState([]);
+  const [bookingConfirmation, setBookingConfirmation] = useState(null);
   const simAbortRef = useRef(false);
 
   const appendTranscript = useCallback((entry) => {
@@ -283,12 +285,56 @@ export default function App() {
         });
         return JSON.stringify(res.ok ? res.result : { error: res.error });
       },
+      send_slot_booking_whatsapp: async (args = {}) => {
+        setOverrideOrbState('thinking');
+        appendTranscript({ role: 'tool', tool: 'send_slot_booking_whatsapp' });
+
+        const res = await confirmSlotBookingWhatsApp({
+          phone: args.phone || verifiedPhone,
+          citizen_name: args.citizen_name || session?.full_name || 'Citizen',
+          scheme_name: args.scheme_name || 'Welfare Service',
+          center_name: args.center_name || 'Grama/Ward Sachivalayam',
+          slot_date: args.slot_date || new Date().toISOString().slice(0, 10),
+          slot_time: args.slot_time || '10:30 AM',
+          booking_id: args.booking_id,
+        });
+
+        setOverrideOrbState(null);
+
+        if (!res.ok) {
+          const msg = `I could not confirm the slot booking: ${res.error}`;
+          appendTranscript({ role: 'agent', text: msg });
+          return msg;
+        }
+
+        if (res.state) {
+          setDashboardState((prev) => mergeServerState(prev, res.state));
+        }
+
+        const spoken = res.whatsapp_sent
+          ? `Slot booked with token ${res.booking_id} and WhatsApp confirmation sent to ${res.sent_to}.`
+          : `Slot booked with token ${res.booking_id} for ${res.sent_to}. WhatsApp delivery status: ${res.meta_response?.error?.message || res.meta_response?.error || 'pending sandbox setup'}.`;
+
+        setBookingConfirmation({
+          booking_id: res.booking_id,
+          sent_to: res.sent_to,
+          whatsapp_sent: Boolean(res.whatsapp_sent),
+          scheme_name: args.scheme_name || 'Welfare Service',
+          center_name: args.center_name || 'Grama/Ward Sachivalayam',
+          slot_date: args.slot_date || new Date().toISOString().slice(0, 10),
+          slot_time: args.slot_time || '10:30 AM',
+          timestamp: Date.now(),
+        });
+
+        appendTranscript({ role: 'agent', text: spoken });
+        return spoken;
+      },
       trigger_scam_alert: async (args) => {
         const res = await runTool('trigger_scam_alert', args || {}, 'live');
         return JSON.stringify(res.ok ? res.result : { error: res.error });
       },
     }),
-    [runTool]
+    [runTool, verifiedPhone, session, appendTranscript]
   );
 
   // @elevenlabs/react conversation hook
@@ -896,6 +942,8 @@ export default function App() {
           runTool('book_office_slot', payload, 'live')
         }
         onSendSummary={sendCitizenSummary}
+        bookingConfirmation={bookingConfirmation}
+        onDismissBookingConfirmation={() => setBookingConfirmation(null)}
         onLogout={handleLogout}
       />
 

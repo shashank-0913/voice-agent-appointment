@@ -377,6 +377,267 @@ export async function getStateSnapshot() {
   }
 }
 
+const SPOKEN_DIGIT_WORDS = {
+  zero: '0',
+  oh: '0',
+  o: '0',
+  one: '1',
+  two: '2',
+  three: '3',
+  four: '4',
+  five: '5',
+  six: '6',
+  seven: '7',
+  eight: '8',
+  nine: '9',
+};
+
+/**
+ * Normalize a spoken or typed phone number into E.164 digits without '+'.
+ *  - Converts spoken digit words ("seven zero...") and strips spaces/dashes/+/words.
+ *  - 10 digits (e.g. "7075076843") -> "917075076843".
+ *  - 11 digits starting with "0" -> strip leading "0", prepend "91".
+ *  - 12 digits starting with "91" -> keep as is.
+ * Returns null if invalid.
+ */
+export function normalizeSpokenIndianPhone(rawPhone) {
+  let str = String(rawPhone || '').trim().toLowerCase();
+  if (!str) return null;
+
+  // Replace spoken digit words with numeric digits
+  str = str.replace(/\b(zero|oh|o|one|two|three|four|five|six|seven|eight|nine)\b/g, (w) =>
+    SPOKEN_DIGIT_WORDS[w] ?? w
+  );
+
+  // Strip everything except digits (spaces, dashes, +, words, punctuation)
+  let digits = str.replace(/\D/g, '');
+  if (!digits) return null;
+
+  // Handle international 00 prefix (e.g. 00917075076843)
+  if (digits.startsWith('00')) {
+    digits = digits.slice(2);
+  }
+  // Handle leading trunk 0 (e.g. 07075076843)
+  if (digits.length === 11 && digits.startsWith('0')) {
+    digits = digits.slice(1);
+  }
+  // 10-digit Indian mobile -> prepend 91
+  if (digits.length === 10) {
+    if (!/^[6-9]\d{9}$/.test(digits)) return null;
+    return `91${digits}`;
+  }
+  // 12 digits starting with 91 -> keep as is
+  if (digits.length === 12 && digits.startsWith('91')) {
+    if (!/^91[6-9]\d{9}$/.test(digits)) return null;
+    return digits;
+  }
+
+  return null;
+}
+
+/**
+ * Save a confirmed voice slot booking to Supabase (or memory fallback) and send
+ * a real WhatsApp text confirmation via Meta WhatsApp Cloud API (v25.0).
+ */
+export async function confirmSlotBookingAndNotify({
+  phone,
+  citizen_name,
+  scheme_name,
+  center_name,
+  slot_date,
+  slot_time,
+  booking_id,
+}) {
+  const startedAt = Date.now();
+  const normalizedPhone = normalizeSpokenIndianPhone(phone);
+  if (!normalizedPhone) {
+    const err = new Error(
+      `Invalid phone number "${phone || ''}". Please provide a valid 10-digit Indian mobile number.`
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const bookingId =
+    typeof booking_id === 'string' && booking_id.trim()
+      ? booking_id.trim().toUpperCase()
+      : generateBookingId();
+  const citizenName = String(citizen_name || 'Citizen').trim() || 'Citizen';
+  const schemeName = String(scheme_name || 'Welfare Service').trim() || 'Welfare Service';
+  const centerName =
+    String(center_name || 'Grama/Ward Sachivalayam').trim() || 'Grama/Ward Sachivalayam';
+  const slotDate =
+    String(slot_date || new Date().toISOString().slice(0, 10)).trim();
+  const slotTime = String(slot_time || '10:30 AM').trim();
+  const combinedSlotTime = slotDate ? `${slotDate} at ${slotTime}` : slotTime;
+
+  const messageBody =
+    `Sahaya Slot Confirmed\n\n` +
+    `Token: ${bookingId}\n` +
+    `Name: ${citizenName}\n` +
+    `Service: ${schemeName}\n` +
+    `Center: ${centerName}\n` +
+    `Date & Time: ${slotDate} at ${slotTime}\n\n` +
+    `Please bring your required documents to the counter.`;
+
+  // 1. Send WhatsApp confirmation via Meta Cloud API v25.0
+  const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
+  const token = (process.env.WHATSAPP_TOKEN || '').trim();
+  const waConfigured = Boolean(
+    phoneNumberId &&
+      token &&
+      !phoneNumberId.startsWith('your_') &&
+      !token.startsWith('your_')
+  );
+
+  let whatsappSent = false;
+  let metaResponse = null;
+
+  if (!waConfigured) {
+    metaResponse = {
+      skipped: true,
+      error: 'WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_TOKEN is not configured.',
+    };
+    console.warn(
+      `[WHATSAPP][confirm] Token ${bookingId} -> ${normalizedPhone}: skipped (Meta credentials not configured)`
+    );
+  } else {
+    const url = `https://graph.facebook.com/v25.0/${phoneNumberId}/messages`;
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          to: normalizedPhone,
+          type: 'text',
+          text: {
+            body: messageBody,
+          },
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      metaResponse = { status: response.status, ...data };
+
+      if (response.ok) {
+        whatsappSent = true;
+        console.log(
+          `[WHATSAPP][confirm] SUCCESS token=${bookingId} to=${normalizedPhone} message_id=${
+            data?.messages?.[0]?.id || 'n/a'
+          } status=${response.status}`
+        );
+      } else {
+        console.error(
+          `[WHATSAPP][confirm] META ERROR token=${bookingId} to=${normalizedPhone} status=${response.status} code=${
+            data?.error?.code || 'unknown'
+          } message=${data?.error?.message || JSON.stringify(data)}`
+        );
+      }
+    } catch (err) {
+      metaResponse = { error: { message: err?.message || 'Network error calling Meta API' } };
+      console.error(
+        `[WHATSAPP][confirm] NETWORK ERROR token=${bookingId} to=${normalizedPhone}:`,
+        err?.message || err
+      );
+    }
+  }
+
+  // 2. Save booking to Supabase office_appointments (or memory fallback)
+  const officeType = /meeseva|mee seva/i.test(centerName)
+    ? 'MeeSeva'
+    : /mro|tahsildar/i.test(centerName)
+    ? 'MRO'
+    : 'Grama/Ward Sachivalayam';
+
+  let appointment = null;
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('office_appointments')
+      .insert({
+        booking_id: bookingId,
+        citizen_name: citizenName,
+        phone: normalizedPhone,
+        office_type: officeType,
+        office_name: centerName,
+        service_type: schemeName,
+        slot_time: combinedSlotTime,
+        status: PROTOTYPE_BOOKING_STATUS,
+        whatsapp_sent: whatsappSent,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      console.error(`[SUPABASE][confirm] Insert error token=${bookingId}:`, error.message);
+      throw error;
+    }
+    appointment = { ...data, prototype: true };
+  } else {
+    appointment = {
+      id: makeId('appt'),
+      booking_id: bookingId,
+      citizen_name: citizenName,
+      phone: normalizedPhone,
+      office_type: officeType,
+      office_name: centerName,
+      service_type: schemeName,
+      slot_time: combinedSlotTime,
+      status: PROTOTYPE_BOOKING_STATUS,
+      whatsapp_sent: whatsappSent,
+      created_at: new Date().toISOString(),
+      prototype: true,
+    };
+    store.office_appointments.unshift(appointment);
+  }
+
+  const log = {
+    id: makeId('act'),
+    agent: 'Scheduler Agent',
+    toolName: 'send_slot_booking_whatsapp',
+    tool: 'send_slot_booking_whatsapp',
+    status: 'success',
+    source: 'live',
+    timestamp: new Date().toISOString(),
+    durationMs: Date.now() - startedAt,
+    args: {
+      phone,
+      citizen_name: citizenName,
+      scheme_name: schemeName,
+      center_name: centerName,
+      slot_date: slotDate,
+      slot_time: slotTime,
+    },
+    result: {
+      booking_id: bookingId,
+      sent_to: normalizedPhone,
+      whatsapp_sent: whatsappSent,
+      summary: `Slot booked with token ${bookingId} ${
+        whatsappSent
+          ? `and WhatsApp confirmation sent to ${normalizedPhone}.`
+          : `(WhatsApp confirmation logged for ${normalizedPhone}).`
+      }`,
+      meta_response: metaResponse,
+    },
+  };
+  recordActivity(log);
+
+  return {
+    ok: true,
+    booking_id: bookingId,
+    sent_to: normalizedPhone,
+    whatsapp_sent: whatsappSent,
+    meta_response: metaResponse,
+    appointment,
+    log,
+    activity: log,
+    state: await getStateSnapshot(),
+  };
+}
+
 export async function updateAppointmentStatus(identifier, status) {
   const allowed = ['Pending', 'Verified', 'Completed'];
   const nextStatus = allowed.includes(status) ? status : 'Pending';

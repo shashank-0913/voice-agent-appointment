@@ -11,6 +11,7 @@ import {
 import { sendSummaryMessage } from './whatsapp.js';
 import {
   SUPPORTED_TOOLS,
+  confirmSlotBookingAndNotify,
   getStateSnapshot,
   isSupabaseConfigured,
   resetStore,
@@ -228,6 +229,24 @@ app.post('/api/citizen/send-summary', async (req, res) => {
       : 'Summary prepared & logged (WhatsApp sandbox not configured).',
     error: waResult.error || null,
   });
+});
+
+/**
+ * POST /api/bookings/confirm
+ * Accepts { phone, citizen_name, scheme_name, center_name, slot_date, slot_time, booking_id? }.
+ * Normalizes spoken phone to E.164 digits without '+', saves booking in Supabase,
+ * and sends a real WhatsApp confirmation via Meta Cloud API v25.0.
+ */
+app.post('/api/bookings/confirm', async (req, res) => {
+  try {
+    const result = await confirmSlotBookingAndNotify(req.body || {});
+    return res.json(result);
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({
+      ok: false,
+      error: err.message || 'Unable to confirm slot booking.',
+    });
+  }
 });
 
 /**

@@ -257,6 +257,8 @@ export function SahayaDashboard({
   onOpenAssistant,
   onBookOfficeSlot,
   onSendSummary,
+  bookingConfirmation,
+  onDismissBookingConfirmation,
   onLogout,
 }) {
   // Default language is Telugu matching the reference screenshot
@@ -557,6 +559,40 @@ export function SahayaDashboard({
 
       {/* MAIN CONTENT */}
       <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 sm:px-6 pt-3 pb-6 space-y-4">
+        {/* Live WhatsApp Slot Booking Confirmation Card */}
+        {bookingConfirmation && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3.5 shadow-sm animate-fade-in"
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-emerald-900">
+                  Slot Confirmed · Token{' '}
+                  <span className="font-mono text-[#0B3B8C]">
+                    {bookingConfirmation.booking_id}
+                  </span>
+                </p>
+                <p className="text-xs text-emerald-800">
+                  {bookingConfirmation.scheme_name} at {bookingConfirmation.center_name} (
+                  {bookingConfirmation.slot_date} at {bookingConfirmation.slot_time}) ·{' '}
+                  {bookingConfirmation.whatsapp_sent
+                    ? `WhatsApp sent to +${bookingConfirmation.sent_to}`
+                    : `Logged for +${bookingConfirmation.sent_to} (WhatsApp pending setup)`}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onDismissBookingConfirmation}
+              className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 transition"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {summaryToast && (
           <div
             role="status"
