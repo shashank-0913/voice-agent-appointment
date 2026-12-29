@@ -53,16 +53,16 @@ function SahayaLogoMark() {
         d="M16 26c0-5 3.5-8 8-8s8 3 8 8v3H16v-3z"
         fill="#FBBF24"
       />
-      {/* Deep royal-blue caring hands */}
+      {/* Soft light lavender caring hands */}
       <path
         d="M8 22c0 8 4 15 13 18l2-5c-6-2-9-6-10-12l-5-1z"
-        fill="#0E4194"
+        fill="#C3B1E1"
       />
       <path
         d="M40 22c0 8-4 15-13 18l-2-5c6-2 9-6 10-12l5-1z"
-        fill="#0E4194"
+        fill="#C3B1E1"
       />
-      <path d="M12 31c3 5 7 8 12 9 5-1 9-4 12-9l-3 1c-2.5 3-5.5 4.5-9 5-3.5-.5-6.5-2-9-5l-3-1z" fill="#1D4ED8" />
+      <path d="M12 31c3 5 7 8 12 9 5-1 9-4 12-9l-3 1c-2.5 3-5.5 4.5-9 5-3.5-.5-6.5-2-9-5l-3-1z" fill="#D4C4FB" />
     </svg>
   );
 }
@@ -150,14 +150,14 @@ function SchemeAvatar({ kind }) {
     );
   }
   if (kind === 'disability') {
-    // Crisp bold royal-blue wheelchair icon matching screenshot
+    // Crisp soft light lavender wheelchair icon
     return (
-      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#EFF6FF]">
+      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#F5F0FF] border border-[#E5DCFA]">
         <svg viewBox="0 0 48 48" className="h-11 w-11" fill="none" aria-hidden="true">
-          <circle cx="21" cy="10" r="4" fill="#1D4ED8" />
-          <path d="M20 16v13h12l4 9" stroke="#1D4ED8" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M20 22h9" stroke="#1D4ED8" strokeWidth="3.4" strokeLinecap="round" />
-          <path d="M17 24a10 10 0 1 0 13 13" stroke="#0E4194" strokeWidth="3.6" strokeLinecap="round" />
+          <circle cx="21" cy="10" r="4" fill="#B59DE6" />
+          <path d="M20 16v13h12l4 9" stroke="#B59DE6" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M20 22h9" stroke="#B59DE6" strokeWidth="3.4" strokeLinecap="round" />
+          <path d="M17 24a10 10 0 1 0 13 13" stroke="#9F84D6" strokeWidth="3.6" strokeLinecap="round" />
         </svg>
       </div>
     );
@@ -180,7 +180,7 @@ function SchemeAvatar({ kind }) {
 
   const iconMap = {
     widow: { Icon: Users, bg: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200/70' },
-    artisan: { Icon: Landmark, bg: 'bg-indigo-50', text: 'text-indigo-700', border: 'border-indigo-200/70' },
+    artisan: { Icon: Landmark, bg: 'bg-[#F5F0FF]', text: 'text-[#A78BFA]', border: 'border-[#E5DCFA]' },
     gas: { Icon: Flame, bg: 'bg-orange-50', text: 'text-orange-600', border: 'border-orange-200/70' },
     loan: { Icon: BadgeIndianRupee, bg: 'bg-teal-50', text: 'text-teal-700', border: 'border-teal-200/70' },
     nestham: { Icon: WalletCards, bg: 'bg-pink-50', text: 'text-pink-700', border: 'border-pink-200/70' },
@@ -422,7 +422,7 @@ export function SahayaDashboard({
             <div className="flex items-center gap-2 shrink-0">
               <SahayaLogoMark />
               <div className="leading-tight">
-                <div className="text-[19px] font-extrabold tracking-tight text-[#0B3B8C]">
+                <div className="text-[19px] font-extrabold tracking-tight text-[#8F74C9]">
                   Your&apos;sమిత్ర
                 </div>
                 <div className="text-[10px] font-semibold text-[#475569] tracking-tight">
@@ -461,8 +461,8 @@ export function SahayaDashboard({
                     onClick={() => setLanguage(opt.id)}
                     className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
                       active
-                        ? 'bg-[#0E4194] text-white shadow-sm'
-                        : 'text-[#334155] hover:text-[#0B3B8C]'
+                        ? 'bg-[#D6C6F2] text-[#2E1065] shadow-sm'
+                        : 'text-[#334155] hover:text-[#5B21B6]'
                     }`}
                   >
                     {opt.label}
@@ -530,7 +530,7 @@ export function SahayaDashboard({
               </p>
             </div>
 
-            {/* Centerpiece Royal-Blue Voice Microphone Button + Pill */}
+            {/* Centerpiece Light Lavender Voice Microphone Button + Pill */}
             <div className="flex flex-col items-center justify-center">
               <button
                 type="button"
@@ -539,28 +539,34 @@ export function SahayaDashboard({
                 className="group relative flex h-[126px] w-[126px] items-center justify-center rounded-full focus:outline-none"
               >
                 <span
-                  className={`absolute inset-0 rounded-full bg-[#3B82F6]/15 transition-transform duration-500 ${
+                  className={`absolute inset-0 rounded-full bg-[#D8B4F8]/25 transition-transform duration-500 ${
                     isCallActive ? 'scale-125 animate-ping opacity-45' : 'scale-105'
                   }`}
                 />
-                <span className="absolute inset-2.5 rounded-full bg-[#2563EB]/20" />
+                <span className="absolute inset-2.5 rounded-full bg-[#D4C4FB]/35" />
                 <span
-                  className={`relative flex h-[96px] w-[96px] items-center justify-center rounded-full shadow-[0_14px_30px_-6px_rgba(29,78,216,0.5)] transition-transform group-hover:scale-[1.03] group-active:scale-95 ${
+                  className={`relative flex h-[96px] w-[96px] items-center justify-center rounded-full shadow-[0_0_32px_4px_rgba(216,180,248,0.55),0_14px_30px_-6px_rgba(195,177,225,0.5)] transition-transform group-hover:scale-[1.03] group-active:scale-95 ${
                     isCallActive
                       ? 'bg-gradient-to-br from-emerald-500 to-teal-600'
-                      : 'bg-gradient-to-b from-[#3B82F6] to-[#0E4194]'
+                      : 'bg-gradient-to-b from-[#D4C4FB] to-[#C3B1E1]'
                   }`}
                 >
                   {isCallActive && isMuted ? (
-                    <MicOff className="h-11 w-11 text-white" strokeWidth={2.2} />
+                    <MicOff
+                      className={`h-11 w-11 ${isCallActive ? 'text-white' : 'text-[#2E1065]'}`}
+                      strokeWidth={2.2}
+                    />
                   ) : (
-                    <Mic className="h-11 w-11 text-white" strokeWidth={2.2} />
+                    <Mic
+                      className={`h-11 w-11 ${isCallActive ? 'text-white' : 'text-[#2E1065]'}`}
+                      strokeWidth={2.2}
+                    />
                   )}
                 </span>
               </button>
 
               <div className="relative -mt-4 z-10 flex items-center">
-                <span className="inline-flex items-center rounded-full border border-[#DBEAFE] bg-white px-4 py-1 text-xs font-bold text-[#0B3B8C] shadow-[0_4px_12px_-2px_rgba(15,23,42,0.12)]">
+                <span className="inline-flex items-center rounded-full border border-[#D8B4F8] bg-[#E8DCFA] px-4 py-1 text-xs font-bold text-[#2E1065] shadow-[0_4px_14px_-2px_rgba(195,177,225,0.55)]">
                   {micLabel}
                 </span>
                 <SparkRays className="ml-1 -mt-2 h-5 w-5" />
@@ -678,10 +684,10 @@ export function SahayaDashboard({
                   <span
                     className={`flex h-9 w-9 items-center justify-center rounded-full border-2 border-white shadow-sm transition ${
                       isCurrent
-                        ? 'bg-[#1D4ED8] text-white ring-4 ring-purple-300/40'
+                        ? 'bg-[#D4C4FB] text-[#2E1065] ring-4 ring-[#D8B4F8]/45'
                         : isCompleted
-                        ? 'bg-[#0E4194] text-white'
-                        : 'bg-[#5B6B82] text-white'
+                        ? 'bg-[#C3B1E1] text-[#2E1065]'
+                        : 'bg-[#D8C8F7]/85 text-[#2E1065]'
                     }`}
                   >
                     <Icon className="h-[17px] w-[17px]" strokeWidth={2.2} />
@@ -731,8 +737,8 @@ export function SahayaDashboard({
                     onClick={() => setActiveCategory(cat.id)}
                     className={`rounded-full px-3 py-1 text-[11px] font-semibold transition whitespace-nowrap ${
                       active
-                        ? 'bg-[#0E4194] text-white shadow-sm'
-                        : 'border border-[#CBD5E1] bg-white text-[#334155] hover:border-[#93C5FD] hover:text-[#0B3B8C]'
+                        ? 'bg-gradient-to-r from-[#CBB6F2] to-[#D8C8F7] text-[#2E1065] shadow-sm'
+                        : 'border border-[#CBD5E1] bg-white text-[#334155] hover:border-[#C3B1E1] hover:text-[#4C1D95]'
                     }`}
                   >
                     {cat.id === 'all' ? `${label} (${count})` : label}
@@ -791,7 +797,7 @@ export function SahayaDashboard({
                     onClick={() => handleOpenDocs(scheme)}
                     className="mt-auto pt-3.5"
                   >
-                    <span className="flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#0E4194] px-4 text-xs font-semibold text-white hover:bg-[#1D4ED8] transition">
+                    <span className="flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#D2C1F5] px-4 text-xs font-semibold text-[#2E1065] hover:bg-[#C3B1E1] transition">
                       <FileText className="h-3.5 w-3.5" />
                       <span>{t.docsButton}</span>
                     </span>
