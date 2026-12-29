@@ -204,3 +204,97 @@ export async function sendScamAlertTemplate({
     components,
   });
 }
+
+/**
+ * Send a 6-digit login OTP via Meta WhatsApp Cloud API.
+ * Uses WHATSAPP_OTP_TEMPLATE_NAME if configured (approved Authentication/Utility template),
+ * otherwise sends a direct WhatsApp text message (works inside the 24-hour session window).
+ */
+export async function sendOtpWhatsApp({ phone, otp }) {
+  const otpTemplateName = (process.env.WHATSAPP_OTP_TEMPLATE_NAME || '').trim();
+  const languageCode = (process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'en_US').trim();
+  const code = String(otp || '').trim();
+
+  if (otpTemplateName && !otpTemplateName.startsWith('your_')) {
+    const templateRes = await postTemplateMessage({
+      to: phone,
+      templateName: otpTemplateName,
+      languageCode,
+      components: [
+        {
+          type: 'body',
+          parameters: [{ type: 'text', text: code }],
+        },
+      ],
+    });
+    return { ...templateRes, method: 'template' };
+  }
+
+  const { phoneNumberId, token, configured } = getWhatsAppConfig();
+  const normalizedTo = normalizeWhatsAppPhone(phone);
+
+  if (!configured) {
+    return {
+      sent: false,
+      to: normalizedTo || null,
+      method: 'text',
+      error: {
+        message: 'WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_TOKEN is not configured.',
+      },
+    };
+  }
+
+  if (!normalizedTo || normalizedTo.length < 10) {
+    return {
+      sent: false,
+      to: normalizedTo || null,
+      method: 'text',
+      error: { message: 'Invalid phone number for WhatsApp OTP delivery.' },
+    };
+  }
+
+  const url = `https://graph.facebook.com/${GRAPH_VERSION}/${phoneNumberId}/messages`;
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to: normalizedTo,
+        type: 'text',
+        text: {
+          preview_url: false,
+          body: `Your Sahayak AI verification OTP is ${code}. Valid for 5 minutes. Do not share this code with anyone.`,
+        },
+      }),
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        sent: false,
+        to: normalizedTo,
+        method: 'text',
+        status: response.status,
+        error: data?.error || data || { message: `Meta API returned ${response.status}` },
+      };
+    }
+
+    return {
+      sent: true,
+      to: normalizedTo,
+      method: 'text',
+      message_id: data?.messages?.[0]?.id || null,
+    };
+  } catch (err) {
+    return {
+      sent: false,
+      to: normalizedTo,
+      method: 'text',
+      error: { message: err?.message || 'Failed to reach Meta WhatsApp Cloud API.' },
+    };
+  }
+}

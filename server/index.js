@@ -2,6 +2,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
 import { PROMPT_METADATA } from './prompts.js';
+import { consumeLoginOtp, sendLoginOtp } from './otp.js';
 import {
   SUPPORTED_TOOLS,
   getStateSnapshot,
@@ -81,17 +82,55 @@ app.get('/api/state', async (_req, res) => {
 });
 
 /**
- * Simulated prototype OTP verification & masked citizen upsert.
- * Only accepts / stores doc_type and masked document number (never raw ID).
+ * POST /api/auth/send-otp
+ * Generates a random 6-digit OTP, stores it for 5 min, logs it for local demos,
+ * and sends it to the user's WhatsApp via Meta Cloud API.
  */
-app.post('/api/auth/verify-otp', async (req, res) => {
+app.post('/api/auth/send-otp', async (req, res) => {
   try {
-    const result = await verifyCitizenIdentity(req.body || {});
+    const result = await sendLoginOtp(req.body || {});
     return res.json(result);
   } catch (err) {
     return res.status(err.statusCode || 400).json({
       ok: false,
-      error: err.message || 'Verification failed.',
+      error: err.message || 'Unable to send OTP.',
+    });
+  }
+});
+
+/**
+ * POST /api/auth/verify-otp
+ * Verifies the submitted 6-digit OTP (or "123456" if ALLOW_DEMO_OTP=true),
+ * deletes the used OTP, upserts masked citizen info into Supabase, and returns verified: true.
+ */
+app.post('/api/auth/verify-otp', async (req, res) => {
+  const { phone, otp, doc_type, doc_masked, full_name } = req.body || {};
+  const check = consumeLoginOtp({ phone, otp });
+
+  if (!check.valid) {
+    return res.status(400).json({
+      ok: false,
+      error: check.error || 'Invalid or expired OTP',
+    });
+  }
+
+  try {
+    const result = await verifyCitizenIdentity({
+      doc_type: doc_type || check.doc_type,
+      doc_masked: doc_masked || check.doc_masked,
+      phone: check.phone || phone,
+      full_name,
+      skipOtpCheck: true,
+    });
+    return res.json({
+      ...result,
+      ok: true,
+      verified: true,
+    });
+  } catch (err) {
+    return res.status(err.statusCode || 400).json({
+      ok: false,
+      error: err.message || 'Invalid or expired OTP',
     });
   }
 });

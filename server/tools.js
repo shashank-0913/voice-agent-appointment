@@ -433,13 +433,16 @@ export async function verifyCitizenIdentity({
   phone,
   otp,
   full_name = 'Citizen',
+  skipOtpCheck = false,
 }) {
-  const expectedOtp = (process.env.DEMO_OTP || '123456').trim();
-  const submittedOtp = String(otp || '').replace(/\D/g, '');
-  if (submittedOtp !== expectedOtp) {
-    const err = new Error('Invalid OTP. For this prototype demo, enter 123456.');
-    err.statusCode = 400;
-    throw err;
+  if (!skipOtpCheck) {
+    const expectedOtp = (process.env.DEMO_OTP || '123456').trim();
+    const submittedOtp = String(otp || '').replace(/\D/g, '').trim();
+    if (submittedOtp !== expectedOtp) {
+      const err = new Error('Invalid or expired OTP');
+      err.statusCode = 400;
+      throw err;
+    }
   }
 
   const allowedTypes = ['AADHAAR', 'PAN', 'PASSPORT'];

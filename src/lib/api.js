@@ -106,37 +106,49 @@ export async function patchGrievanceStatus(id, status, currentState) {
   }
 }
 
+export async function sendCitizenOtp({ phone, doc_type, doc_masked }) {
+  try {
+    const res = await fetch(buildUrl('/api/auth/send-otp'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone, doc_type, doc_masked }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { ok: false, error: data.error || 'Unable to send OTP to WhatsApp.' };
+    }
+    return data;
+  } catch {
+    return {
+      ok: false,
+      error: 'Unable to reach OTP server. Make sure the backend server is running.',
+    };
+  }
+}
+
 export async function verifyCitizenOtp({ doc_type, doc_masked, phone, otp, full_name }) {
+  const cleanOtp = String(otp || '').replace(/\D/g, '').trim();
   try {
     const res = await fetch(buildUrl('/api/auth/verify-otp'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ doc_type, doc_masked, phone, otp, full_name }),
+      body: JSON.stringify({
+        doc_type,
+        doc_masked,
+        phone,
+        otp: cleanOtp,
+        full_name,
+      }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      return { ok: false, error: data.error || 'OTP verification failed.' };
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || 'Invalid or expired OTP' };
     }
     return data;
   } catch {
-    // Graceful offline demo fallback when API server is not reachable
-    if (String(otp || '').replace(/\D/g, '') !== '123456') {
-      return { ok: false, error: 'Invalid OTP. For this prototype demo, enter 123456.' };
-    }
-    const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
     return {
-      ok: true,
-      storage: 'local-demo',
-      session: {
-        citizen_id: `cit_local_${Date.now()}`,
-        full_name: full_name || 'Citizen',
-        doc_type,
-        doc_masked,
-        phone: cleanPhone,
-        phone_masked: `+91 ••••••${cleanPhone.slice(-4)}`,
-        mobile_verified: true,
-        verified_at: new Date().toISOString(),
-      },
+      ok: false,
+      error: 'Unable to reach OTP server. Make sure the backend server is running.',
     };
   }
 }

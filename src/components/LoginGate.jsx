@@ -15,7 +15,7 @@ import {
   validateDocNumber,
   validateIndianMobile,
 } from '../lib/identity';
-import { verifyCitizenOtp } from '../lib/api';
+import { sendCitizenOtp, verifyCitizenOtp } from '../lib/api';
 
 export function LoginGate({ onVerified }) {
   const [step, setStep] = useState(1);
@@ -30,7 +30,9 @@ export function LoginGate({ onVerified }) {
   // Step 2: 6-digit OTP boxes + 30s resend countdown
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [secondsLeft, setSecondsLeft] = useState(30);
+  const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const [otpDeliveryInfo, setOtpDeliveryInfo] = useState(null);
   const inputRefs = useRef([]);
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export function LoginGate({ onVerified }) {
     setError('');
   };
 
-  const handleSendOtp = (e) => {
+  const handleSendOtp = async (e) => {
     e.preventDefault();
     const docError = validateDocNumber(docType, docNumber);
     if (docError) {
@@ -72,10 +74,25 @@ export function LoginGate({ onVerified }) {
       return;
     }
 
-    // Mask immediately and wipe raw document number from state
+    // Mask immediately before sending to backend (never send raw ID)
     const masked = maskDocNumber(docType, docNumber);
+    setSending(true);
+    setError('');
+    const res = await sendCitizenOtp({
+      phone: mobile,
+      doc_type: docType,
+      doc_masked: masked,
+    });
+    setSending(false);
+
+    if (!res.ok) {
+      setError(res.error || 'Unable to send OTP to WhatsApp.');
+      return;
+    }
+
     setDocMasked(masked);
-    setDocNumber('');
+    setDocNumber(''); // Wipe raw document number from state immediately
+    setOtpDeliveryInfo(res);
     setOtpDigits(['', '', '', '', '', '']);
     setSecondsLeft(30);
     setError('');
@@ -132,19 +149,33 @@ export function LoginGate({ onVerified }) {
     }
   };
 
-  const handleResendOtp = () => {
-    if (secondsLeft > 0) return;
+  const handleResendOtp = async () => {
+    if (secondsLeft > 0 || sending) return;
+    setSending(true);
+    setError('');
+    const res = await sendCitizenOtp({
+      phone: mobile,
+      doc_type: docType,
+      doc_masked: docMasked,
+    });
+    setSending(false);
+
+    if (!res.ok) {
+      setError(res.error || 'Unable to resend OTP.');
+      return;
+    }
+
+    setOtpDeliveryInfo(res);
     setOtpDigits(['', '', '', '', '', '']);
     setSecondsLeft(30);
-    setError('');
     inputRefs.current[0]?.focus();
   };
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    const otp = otpDigits.join('');
+    const otp = otpDigits.join('').trim();
     if (otp.length !== 6) {
-      setError('Enter the full 6-digit OTP (demo OTP: 123456).');
+      setError('Please enter all 6 digits of your OTP.');
       return;
     }
 
@@ -159,8 +190,8 @@ export function LoginGate({ onVerified }) {
     });
     setVerifying(false);
 
-    if (!res.ok) {
-      setError(res.error || 'Invalid OTP. Please try 123456.');
+    if (!res.ok || !res.verified) {
+      setError(res.error || 'Invalid or expired OTP');
       return;
     }
 
@@ -346,17 +377,18 @@ export function LoginGate({ onVerified }) {
 
               <button
                 type="submit"
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#1E3A5F] text-sm font-semibold text-white hover:bg-[#162C48] transition"
+                disabled={sending}
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#1E3A5F] text-sm font-semibold text-white hover:bg-[#162C48] transition disabled:opacity-50"
               >
-                <span>Send OTP</span>
+                <span>{sending ? 'Sending OTP…' : 'Send OTP'}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
 
               <p className="flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] leading-snug text-amber-800">
                 <Lock className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                 <span>
-                  Simulated / Prototype Login — No live UIDAI/NSDL API called. Demo OTP is{' '}
-                  <strong className="font-mono">123456</strong>.
+                  A real 6-digit OTP is sent via WhatsApp Cloud API (and logged in the server
+                  console for local demoing).
                 </span>
               </p>
             </form>
@@ -366,9 +398,14 @@ export function LoginGate({ onVerified }) {
                 <h2 className="text-base font-semibold text-[#111827]">
                   Enter Verification OTP
                 </h2>
-                <p className="mt-0.5 text-xs text-[#6B7280]">
-                  Enter the 6-digit demo OTP to access the Sahayak AI portal.
+                <p className="mt-0.5 text-xs text-emerald-700 font-medium">
+                  6-digit OTP sent to your WhatsApp ({maskMobileNumber(mobile)})
                 </p>
+                {otpDeliveryInfo && !otpDeliveryInfo.whatsapp_sent && (
+                  <p className="mt-1 text-[11px] text-amber-700">
+                    WhatsApp API not delivered — check the server console for the 6-digit OTP.
+                  </p>
+                )}
               </div>
 
               {/* Masked Document & Mobile Summary */}
@@ -437,17 +474,19 @@ export function LoginGate({ onVerified }) {
               </button>
 
               <div className="flex items-center justify-between text-xs text-[#6B7280] pt-1">
-                <span>
-                  Demo OTP: <strong className="font-mono text-[#111827]">123456</strong>
-                </span>
+                <span>Expires in 5 minutes</span>
                 <button
                   type="button"
                   onClick={handleResendOtp}
-                  disabled={secondsLeft > 0}
+                  disabled={secondsLeft > 0 || sending}
                   className="inline-flex items-center gap-1 font-medium text-[#1E3A5F] hover:underline disabled:text-[#9CA3AF] disabled:no-underline"
                 >
                   <RotateCw className="h-3 w-3" />
-                  {secondsLeft > 0 ? `Resend OTP (${secondsLeft}s)` : 'Resend OTP'}
+                  {sending
+                    ? 'Sending…'
+                    : secondsLeft > 0
+                    ? `Resend OTP (${secondsLeft}s)`
+                    : 'Resend OTP'}
                 </button>
               </div>
             </form>
