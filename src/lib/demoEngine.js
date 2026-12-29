@@ -172,7 +172,7 @@ export function runLocalFallbackTool({
       citizen_name: args.citizen_name || 'Lakshmi Devi',
       scheme_name: args.scheme_name || 'NTR Bharosa Pension Scheme',
       rejection_reason: args.rejection_reason || 'Aadhaar name mismatch on Rice Card',
-      draft_text: `To: The Welfare Officer, Grama/Ward Sachivalayam\nSubject: Re-verification request for ${args.scheme_name || 'NTR Bharosa Pension Scheme'}\n\nRespected Sir/Madam,\nI, ${args.citizen_name || 'Lakshmi Devi'}, request a review of my rejected application (${args.rejection_reason || 'Aadhaar name mismatch'}). I am ready to submit corrected Aadhaar and Rice Card copies.\n\n[Drafted by Sahayak AI — Simulated / Prototype, Pending Officer Review]`,
+      draft_text: `To: The Welfare Officer, Grama/Ward Sachivalayam\nSubject: Re-verification request for ${args.scheme_name || 'NTR Bharosa Pension Scheme'}\n\nRespected Sir/Madam,\nI, ${args.citizen_name || 'Lakshmi Devi'}, request a review of my rejected application (${args.rejection_reason || 'Aadhaar name mismatch'}). I am ready to submit corrected Aadhaar and Rice Card copies.\n\n[Drafted by Your'sమిత్ర — Simulated / Prototype, Pending Review]`,
       status: 'Pending Officer Review',
       created_at: new Date().toISOString(),
       prototype: true,
@@ -291,7 +291,7 @@ export function buildSahayakSimulationScript(verifiedPhone = '9390836669') {
       type: 'say',
       role: 'agent',
       orbState: 'speaking',
-      text: 'Namaskaram! Nenu Sahayak AI. Meeku schemes eligibility, slot booking, grievance draft, ledha scam help kavala?',
+      text: "Namaskaram! Nenu Your'sమిత్ర. Meeku schemes eligibility, slot booking, grievance draft, ledha scam help kavala?",
       delayMs: 900,
     },
     {

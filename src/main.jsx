@@ -14,7 +14,7 @@ class RootErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, info) {
-    console.error('[Sahayak AI] Render error:', error, info);
+    console.error("[Your'sమిత్ర] Render error:", error, info);
   }
 
   render() {
@@ -42,7 +42,7 @@ class RootErrorBoundary extends React.Component {
             }}
           >
             <h1 style={{ fontSize: '18px', fontWeight: 700, color: '#111827', margin: 0 }}>
-              Sahayak AI encountered a runtime error
+              Your&apos;sమిత్ర encountered a runtime error
             </h1>
             <p style={{ fontSize: '13px', color: '#6B7280', marginTop: '8px' }}>
               Check the browser console for full details or click Reload below.

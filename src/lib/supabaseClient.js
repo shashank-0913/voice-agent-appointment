@@ -19,7 +19,7 @@ const hasValidUrl = isValidHttpUrl(rawUrl);
 function initSupabaseClient() {
   if (!hasValidUrl || !hasValidKey) {
     console.warn(
-      '[Sahayak AI] Supabase Realtime disabled: VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY is missing or invalid. Falling back to /api/state polling.'
+      "[Your'sమిత్ర] Supabase Realtime disabled: VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY is missing or invalid. Falling back to /api/state polling."
     );
     return null;
   }
@@ -37,7 +37,7 @@ function initSupabaseClient() {
     });
   } catch (err) {
     console.warn(
-      '[Sahayak AI] Failed to initialize Supabase client; falling back to /api/state polling:',
+      "[Your'sమిత్ర] Failed to initialize Supabase client; falling back to /api/state polling:",
       err?.message || err
     );
     return null;
@@ -90,7 +90,7 @@ export function subscribeToOfficerDashboard(onChange, onStatus) {
       }
     };
   } catch (err) {
-    console.warn('[Sahayak AI] Realtime subscription failed:', err?.message || err);
+    console.warn("[Your'sమిత్ర] Realtime subscription failed:", err?.message || err);
     onStatus?.('api-poll');
     return () => {};
   }

@@ -161,7 +161,7 @@ app.post('/api/citizen/send-summary', async (req, res) => {
     : '• Pension Scheme, YSR Cheyutha, Disability Benefit, Amma Vodi';
 
   const bodyText =
-    `Sahayak AI / Sahaya Welfare Summary (${language.toUpperCase()}):\n` +
+    `Your'sమిత్ర Welfare Summary (${language.toUpperCase()}):\n` +
     `${schemeList}\n\n` +
     (Number(missingTotal) > 0
       ? `Estimated annual benefits (prototype): ₹${Number(missingTotal).toLocaleString('en-IN')}\n`
@@ -354,7 +354,7 @@ if (!process.env.VERCEL) {
       isConfiguredApiKey(process.env.ELEVENLABS_API_KEY) &&
       Boolean(process.env.ELEVENLABS_AGENT_ID?.trim());
     console.log(
-      `[server] Sahayak AI API listening on http://localhost:${PORT} (ElevenLabs: ${
+      `[server] Your'sమిత్ర API listening on http://localhost:${PORT} (ElevenLabs: ${
         configured ? 'configured' : 'demo fallback'
       }, Storage: ${isSupabaseConfigured ? 'supabase' : 'memory'})`
     );

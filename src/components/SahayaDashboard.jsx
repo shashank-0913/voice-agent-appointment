@@ -414,7 +414,7 @@ export function SahayaDashboard({
               <SahayaLogoMark />
               <div className="leading-tight">
                 <div className="text-[19px] font-extrabold tracking-tight text-[#0B3B8C]">
-                  Sahaya
+                  Your&apos;sమిత్ర
                 </div>
                 <div className="text-[10px] font-semibold text-[#475569] tracking-tight">
                   {t.tagline}
@@ -514,7 +514,7 @@ export function SahayaDashboard({
                 {t.welcomeTo}
               </p>
               <h1 className="text-4xl sm:text-[46px] font-extrabold tracking-tight text-[#0B3B8C] leading-[1.05]">
-                Sahaya
+                Your&apos;sమిత్ర
               </h1>
               <p className="mt-1 text-sm sm:text-[15px] font-medium text-[#334155]">
                 {t.heroSubtitle}

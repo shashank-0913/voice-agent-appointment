@@ -199,7 +199,7 @@ export function LoginGate({ onVerified }) {
           </div>
           <div className="mt-3 flex items-center gap-2">
             <h1 className="text-xl font-bold tracking-tight text-[#1E3A5F]">
-              Sahayak AI
+              Your&apos;sమిత్ర
             </h1>
             <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-800">
               Prototype

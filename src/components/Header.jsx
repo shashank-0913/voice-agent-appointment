@@ -29,7 +29,7 @@ export function Header({
         <div className="flex flex-col min-w-0">
           <div className="flex items-center gap-2">
             <span className="font-semibold tracking-tight text-sm text-[var(--text)] truncate">
-              Sahayak AI
+              Your&apos;sమిత్ర
             </span>
             <span className="hidden md:inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
               {PROTOTYPE_BADGE_TEXT}

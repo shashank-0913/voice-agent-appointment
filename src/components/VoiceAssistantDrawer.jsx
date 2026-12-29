@@ -95,7 +95,7 @@ export function VoiceAssistantDrawer({
   return (
     <div
       role="dialog"
-      aria-label="Sahayak AI Voice Assistant"
+      aria-label="Your'sమిత్ర AI Voice Assistant"
       className="fixed bottom-4 right-4 z-40 flex h-[580px] max-h-[calc(100vh-5.5rem)] w-[calc(100vw-2rem)] max-w-[420px] flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_20px_50px_-15px_rgba(15,23,42,0.22)] animate-fade-in"
     >
       {/* Header with Mini Animated Voice Orb */}
@@ -128,7 +128,7 @@ export function VoiceAssistantDrawer({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-semibold text-[#111827] truncate">
-                  Sahayak AI
+                  Your&apos;sమిత్ర AI
                 </h3>
                 <span className="inline-flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-white px-2 py-0.5 text-[10px] font-medium text-[#4B5563]">
                   <span className={`h-1.5 w-1.5 rounded-full ${visual.dot}`} />
@@ -303,7 +303,7 @@ export function VoiceAssistantDrawer({
                     className={`flex flex-col ${isAgent ? 'items-start' : 'items-end'}`}
                   >
                     <span className="mb-1 text-[10px] text-[#9CA3AF]">
-                      {isAgent ? 'Sahayak AI' : 'Citizen'} · {formatTime(msg.timestamp)}
+                      {isAgent ? "Your'sమిత్ర" : 'Citizen'} · {formatTime(msg.timestamp)}
                     </span>
                     <div
                       className={`max-w-[86%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${

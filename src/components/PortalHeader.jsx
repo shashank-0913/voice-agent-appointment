@@ -39,7 +39,7 @@ export function PortalHeader({
           </div>
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="text-[17px] font-bold tracking-tight text-[#1E3A5F] truncate">
-              Sahayak AI
+              Your&apos;sమిత్ర
             </span>
             <span className="hidden sm:inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-800 whitespace-nowrap">
               Simulated / Prototype

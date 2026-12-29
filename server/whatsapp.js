@@ -328,7 +328,7 @@ export async function sendOtpWhatsApp({ phone, otp }) {
         type: 'text',
         text: {
           preview_url: false,
-          body: `Your Sahayak AI verification OTP is ${code}. Valid for 5 minutes. Do not share this code with anyone.`,
+          body: `Your'sమిత్ర verification OTP is ${code}. Valid for 5 minutes. Do not share this code with anyone.`,
         },
       }),
     });

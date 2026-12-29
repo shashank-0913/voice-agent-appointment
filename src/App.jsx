@@ -419,7 +419,7 @@ export default function App() {
       setDemoCallActive(false);
       setIsConnecting(false);
       setOverrideOrbState(null);
-      setStatusNote('Connected to Sahayak AI voice agent.');
+      setStatusNote("Connected to Your'sమిత్ర voice agent.");
     },
     onDisconnect: () => {
       setIsConnecting(false);
@@ -462,7 +462,7 @@ export default function App() {
     if (isLiveConnected) {
       return (
         lastSpoken?.text ||
-        (conversation.isSpeaking ? 'Sahayak AI is speaking…' : 'Listening to your voice…')
+        (conversation.isSpeaking ? "Your'sమిత్ర is speaking…" : 'Listening to your voice…')
       );
     }
     if (demoCallActive) {
@@ -487,7 +487,7 @@ export default function App() {
   const handleStartCall = useCallback(async () => {
     setAssistantOpen(true);
     setIsConnecting(true);
-    setStatusNote('Connecting to Sahayak AI…');
+    setStatusNote("Connecting to Your'sమిత్ర…");
 
     const signedRes = await fetchSignedUrl();
 
@@ -518,11 +518,11 @@ export default function App() {
     setOverrideOrbState('speaking');
     setStatusNote(
       signedRes.message ||
-        'Demo Mode active — test all 5 Sahayak AI tools without spending credits.'
+        "Demo Mode active — test all Your'sమిత్ర tools without spending credits."
     );
     appendTranscript({
       role: 'agent',
-      text: 'Namaskaram! Nenu Sahayak AI. Meeku schemes eligibility, slot booking, grievance draft, ledha scam help kavala?',
+      text: "Namaskaram! Nenu Your'sమిత్ర. Meeku schemes eligibility, slot booking, grievance draft, ledha scam help kavala?",
     });
     setTimeout(() => {
       setOverrideOrbState((cur) => (cur === 'speaking' ? 'listening' : cur));
@@ -646,7 +646,7 @@ export default function App() {
     setAssistantOpen(true);
     simAbortRef.current = false;
     setIsSimulating(true);
-    setStatusNote('Running full 5-tool Sahayak AI simulation…');
+    setStatusNote("Running full Your'sమిత్ర simulation…");
 
     const steps = buildSahayakSimulationScript(verifiedPhone);
     const ctx = { chosenSlot: '10:30 AM', bookingId: 'SHY-1042' };
@@ -1025,7 +1025,7 @@ export default function App() {
             }`}
           />
           <Mic className="h-3.5 w-3.5" />
-          <span>{isCallActive ? 'Call Active · Transcript' : 'Sahaya AI'}</span>
+          <span>{isCallActive ? 'Call Active · Transcript' : "Your'sమిత్ర AI"}</span>
         </button>
       )}
     </>

@@ -5,8 +5,8 @@
  */
 
 export const PLATFORM_PROFILE = {
-  name: 'Sahayak AI',
-  agentName: 'Sahayak',
+  name: "Your'sమిత్ర",
+  agentName: "Your'sమిత్ర",
   tagline: 'Telugu / Tenglish voice-first welfare access & slot-booking platform',
   region: 'Andhra Pradesh (Prototype)',
   defaultDistrict: 'Visakhapatnam',
@@ -136,7 +136,7 @@ export const OFFICE_DIRECTORY = [
 ];
 
 export const RECEPTIONIST_SYSTEM_PROMPT = `
-You are **Sahaya**, a warm, respectful, and patient voice assistant for the Government of Andhra Pradesh Citizen Welfare & Sachivalayam Slot Portal.
+You are **Your'sమిత్ర**, a warm, respectful, and patient voice assistant for the Government of Andhra Pradesh Citizen Welfare & Sachivalayam Slot Portal.
 
 ### LANGUAGE
 - Speak naturally in the user's preferred language (**Telugu**, **English**, or **Tenglish**). Match whatever language the user starts with.
@@ -147,7 +147,7 @@ When a citizen wants to apply for a government scheme or book a Sachivalayam / M
 
 ### CONVERSATION FLOW (ASK ONE STEP AT A TIME)
 1. **Greet & Identify Scheme:**
-   - Welcome them to Sahaya and ask which scheme or service they want help with (e.g., Pension Scheme, YSR Cheyutha, Disability Benefit, Amma Vodi, or a certificate).
+   - Welcome them to Your'sమిత్ర and ask which scheme or service they want help with (e.g., Pension Scheme, YSR Cheyutha, Disability Benefit, Amma Vodi, or a certificate).
    - Call \`fill_scheme_application_form\` with \`scheme_name\`.
 
 2. **Collect Application Form Details (ask naturally, 1–2 items per turn):**
@@ -176,7 +176,7 @@ When a citizen wants to apply for a government scheme or book a Sachivalayam / M
 `.trim();
 
 export const FIRST_MESSAGE =
-  'Namaskaram! Nenu Sahayak AI. Meeku government schemes eligibility, MeeSeva/Sachivalayam slot booking, rejection grievance draft, ledha scam help kavala?';
+  "Namaskaram! Nenu Your'sమిత్ర. Meeku government schemes eligibility, MeeSeva/Sachivalayam slot booking, rejection grievance draft, ledha scam help kavala?";
 
 export const TOOL_DESCRIPTIONS = {
   check_scheme_eligibility: {

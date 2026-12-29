@@ -472,7 +472,7 @@ export async function confirmSlotBookingAndNotify({
   const combinedSlotTime = slotDate ? `${slotDate} at ${slotTime}` : slotTime;
 
   const messageBody =
-    `Sahaya Slot Confirmed\n\n` +
+    `Your'sమిత్ర Slot Confirmed\n\n` +
     `Token: ${bookingId}\n` +
     `Name: ${citizenName}\n` +
     `Service: ${schemeName}\n` +
@@ -1088,7 +1088,7 @@ const toolHandlers = {
       ``,
       `Thank you,`,
       `${citizenName}`,
-      `[Drafted by Sahayak AI — Simulated / Prototype, Pending Officer Review]`,
+      `[Drafted by Your'sమిత్ర — Simulated / Prototype, Pending Review]`,
     ]
       .filter((line) => line !== null)
       .join('\n');
