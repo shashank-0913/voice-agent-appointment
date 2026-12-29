@@ -1,0 +1,143 @@
+export const LANGUAGE_OPTIONS = [
+  { value: 'en', label: 'English' },
+  { value: 'te', label: 'తెలుగు (Telugu)' },
+  { value: 'te-en', label: 'Tenglish' },
+];
+
+export const UI_COPY = {
+  en: {
+    greeting: 'Welcome back, Citizen',
+    subtitle: 'Manage your government schemes, applications, and Sachivalayam slots',
+    searchPlaceholder: 'Search schemes...',
+    tileAllSchemes: 'All Schemes',
+    tileMyApplications: 'My Applications',
+    tileFamilyProfile: 'Family Profile',
+    tileAiAssistant: 'AI Assistant',
+    eligibleSchemes: 'Eligible Schemes',
+    myApplicationsTitle: 'My Applications & Slots',
+    familyProfileTitle: 'Family Profile & Welfare Graph',
+    viewAll: 'View All',
+    recentNotifications: 'Recent Notifications',
+    applicationStatus: 'Application & Slot Status',
+    viewAllApplications: 'View All Applications',
+    helpSupport: 'Help & Support',
+    callHelpline: 'Call Helpline / Start Voice Agent',
+    chatAssistant: 'Chat with AI Assistant',
+    simulateCall: 'Simulate Full Call',
+  },
+  te: {
+    greeting: 'స్వాగతం, పౌరులు',
+    subtitle: 'మీ ప్రభుత్వ పథకాలు, దరఖాస్తులు మరియు సచివాలయ స్లాట్లను నిర్వహించండి',
+    searchPlaceholder: 'పథకాల కోసం వెతకండి...',
+    tileAllSchemes: 'అన్ని పథకాలు',
+    tileMyApplications: 'నా దరఖాస్తులు',
+    tileFamilyProfile: 'కుటుంబ ప్రొఫైల్',
+    tileAiAssistant: 'AI సహాయకుడు',
+    eligibleSchemes: 'అర్హత గల పథకాలు',
+    myApplicationsTitle: 'నా దరఖాస్తులు & స్లాట్లు',
+    familyProfileTitle: 'కుటుంబ సంక్షేమ వివరాలు',
+    viewAll: 'అన్నీ చూడండి',
+    recentNotifications: 'తాజా గమనికలు',
+    applicationStatus: 'దరఖాస్తు & స్లాట్ స్థితి',
+    viewAllApplications: 'అన్ని దరఖాస్తులు చూడండి',
+    helpSupport: 'సహాయం & మద్దతు',
+    callHelpline: 'వాయిస్ ఏజెంట్‌తో మాట్లాడండి',
+    chatAssistant: 'AI సహాయకుడితో చాట్',
+    simulateCall: 'పూర్తి కాల్ సిమ్యులేట్ చేయండి',
+  },
+  'te-en': {
+    greeting: 'Namaskaram, Citizen',
+    subtitle: 'Mee government schemes, applications, mariyu Sachivalayam slots ikkada manage cheyandi',
+    searchPlaceholder: 'Schemes search cheyandi...',
+    tileAllSchemes: 'All Schemes',
+    tileMyApplications: 'My Applications',
+    tileFamilyProfile: 'Family Profile',
+    tileAiAssistant: 'AI Assistant',
+    eligibleSchemes: 'Eligible Schemes',
+    myApplicationsTitle: 'My Applications & Slots',
+    familyProfileTitle: 'Family Welfare Graph',
+    viewAll: 'View All',
+    recentNotifications: 'Recent Notifications',
+    applicationStatus: 'Application & Slot Status',
+    viewAllApplications: 'View All Applications',
+    helpSupport: 'Help & Support',
+    callHelpline: 'Call Helpline / Start Voice Agent',
+    chatAssistant: 'Chat with AI Assistant',
+    simulateCall: 'Simulate Full Call',
+  },
+};
+
+/**
+ * Curated Andhra Pradesh welfare scheme catalogue.
+ * Strictly zero unverified or invented rupee amounts.
+ */
+export const DEFAULT_SCHEMES = [
+  {
+    code: 'NTR_BHAROSA',
+    name: 'NTR Bharosa Pension',
+    description:
+      'Monthly social security pension support for senior citizens (60+), widows, and persons with disability.',
+    category: 'pension',
+    department: 'Department of Rural Development / SERP (AP)',
+    status: 'Active',
+    required_docs: [
+      'Aadhaar Card (applicant)',
+      'Rice Card / Ration Card',
+      'Age proof (60+) OR Death Certificate (Widow) OR SADAREM Certificate',
+      'Bank Passbook copy (Aadhaar-linked account)',
+      'Recent passport-size photograph',
+    ],
+    source_note: 'Verify current norms & eligibility at Grama/Ward Sachivalayam.',
+  },
+  {
+    code: 'SADAREM',
+    name: 'SADAREM Disability',
+    description:
+      'Medical board assessment and official disability certification for eligible Andhra Pradesh residents.',
+    category: 'disability',
+    department: 'Welfare of Differently Abled, Transgender & Senior Citizens',
+    status: 'Active',
+    required_docs: [
+      'Aadhaar Card (applicant)',
+      'Ration Card / Rice Card',
+      'Existing medical records / doctor prescription',
+      'Two passport-size photographs',
+      'MeeSeva / Sachivalayam assessment slot acknowledgment',
+    ],
+    source_note: 'Final certificate percentage is determined by the official medical board.',
+  },
+  {
+    code: 'PMMVY',
+    name: 'PMMVY',
+    description:
+      'Maternal health and nutrition support registration for pregnant and lactating mothers.',
+    category: 'health',
+    department: 'Department of Women Development & Child Welfare',
+    status: 'Active',
+    required_docs: [
+      'MCP (Mother & Child Protection) Card',
+      'Aadhaar Card (mother)',
+      'Aadhaar Card (husband, if applicable)',
+      'Aadhaar-linked Bank / Post Office Passbook',
+      'Ration Card / Rice Card',
+    ],
+    source_note: 'Confirm installment registration directly with Anganwadi / Sachivalayam.',
+  },
+  {
+    code: 'THALLIKI_VANDANAM',
+    name: 'Thalliki Vandanam',
+    description:
+      'Education support verification for school-going children through mother or legal guardian.',
+    category: 'education',
+    department: 'Department of School Education (AP)',
+    status: 'Active',
+    required_docs: [
+      'Student Aadhaar Card',
+      'Mother / Guardian Aadhaar Card',
+      'School Study / Bonafide Certificate (current academic year)',
+      'Rice Card / Ration Card',
+      'Mother / Guardian Aadhaar-linked Bank Passbook',
+    ],
+    source_note: 'Confirm latest attendance and household norms at the school / Sachivalayam.',
+  },
+];
