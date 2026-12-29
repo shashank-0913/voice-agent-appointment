@@ -1,17 +1,31 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim();
-const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
+const rawUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/^["']|["']$/g, '');
+const rawAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim().replace(/^["']|["']$/g, '');
 
-export const isRealtimeConfigured = Boolean(
-  supabaseUrl &&
-    supabaseAnonKey &&
-    !supabaseUrl.startsWith('your_') &&
-    !supabaseAnonKey.startsWith('your_')
-);
+function isValidHttpUrl(value) {
+  if (!value || value.startsWith('your_')) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
-export const supabaseClient = isRealtimeConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey, {
+const hasValidKey = Boolean(rawAnonKey && !rawAnonKey.startsWith('your_'));
+const hasValidUrl = isValidHttpUrl(rawUrl);
+
+function initSupabaseClient() {
+  if (!hasValidUrl || !hasValidKey) {
+    console.warn(
+      '[Sahayak AI] Supabase Realtime disabled: VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY is missing or invalid. Falling back to /api/state polling.'
+    );
+    return null;
+  }
+
+  try {
+    return createClient(rawUrl, rawAnonKey, {
       auth: {
         persistSession: false,
       },
@@ -20,8 +34,18 @@ export const supabaseClient = isRealtimeConfigured
           eventsPerSecond: 10,
         },
       },
-    })
-  : null;
+    });
+  } catch (err) {
+    console.warn(
+      '[Sahayak AI] Failed to initialize Supabase client; falling back to /api/state polling:',
+      err?.message || err
+    );
+    return null;
+  }
+}
+
+export const supabaseClient = initSupabaseClient();
+export const isRealtimeConfigured = Boolean(supabaseClient);
 
 const REALTIME_TABLES = [
   'scam_alerts',
@@ -40,24 +64,34 @@ export function subscribeToOfficerDashboard(onChange, onStatus) {
     return () => {};
   }
 
-  let channel = supabaseClient.channel('sahayak-officer-dashboard');
-  for (const table of REALTIME_TABLES) {
-    channel = channel.on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table },
-      (payload) => onChange({ table, payload })
-    );
-  }
-
-  channel.subscribe((status) => {
-    if (status === 'SUBSCRIBED') {
-      onStatus?.('realtime-live');
-    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-      onStatus?.('api-poll');
+  try {
+    let channel = supabaseClient.channel('sahayak-officer-dashboard');
+    for (const table of REALTIME_TABLES) {
+      channel = channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table },
+        (payload) => onChange({ table, payload })
+      );
     }
-  });
 
-  return () => {
-    supabaseClient.removeChannel(channel);
-  };
+    channel.subscribe((status) => {
+      if (status === 'SUBSCRIBED') {
+        onStatus?.('realtime-live');
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        onStatus?.('api-poll');
+      }
+    });
+
+    return () => {
+      try {
+        supabaseClient.removeChannel(channel);
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+  } catch (err) {
+    console.warn('[Sahayak AI] Realtime subscription failed:', err?.message || err);
+    onStatus?.('api-poll');
+    return () => {};
+  }
 }
