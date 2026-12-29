@@ -1,6 +1,7 @@
 import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
+import triggerCallHandler from '../api/trigger-call.js';
 import { PROMPT_METADATA } from './prompts.js';
 import { consumeLoginOtp, sendLoginOtp } from './otp.js';
 import { sendSummaryMessage } from './whatsapp.js';
@@ -149,6 +150,13 @@ app.post('/api/auth/verify-otp', async (req, res) => {
     });
   }
 });
+
+/**
+ * POST /api/trigger-call
+ * Triggers an outbound Exocall AI phone call using EXOCALL_API_KEY.
+ * Mirrors /api/trigger-call.js so both local Express dev and Vercel rewrites work cleanly.
+ */
+app.post('/api/trigger-call', (req, res) => triggerCallHandler(req, res));
 
 /**
  * POST /api/citizen/send-summary
