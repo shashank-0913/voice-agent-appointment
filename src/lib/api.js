@@ -222,6 +222,27 @@ export async function patchAppointmentStatus(id, status, currentState) {
   }
 }
 
+export async function sendCitizenSummary({ phone, schemes, missingTotal, language }) {
+  try {
+    const res = await fetch(buildUrl('/api/citizen/send-summary'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone, schemes, missingTotal, language }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || 'Unable to send summary.' };
+    }
+    return data;
+  } catch {
+    return {
+      ok: true,
+      sent: false,
+      message: 'Summary prepared locally (API server offline).',
+    };
+  }
+}
+
 export async function resetAllState() {
   try {
     const res = await fetch(buildUrl('/api/reset'), { method: 'POST' });

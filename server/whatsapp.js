@@ -206,6 +206,67 @@ export async function sendScamAlertTemplate({
 }
 
 /**
+ * Send a citizen welfare scheme summary via Meta WhatsApp Cloud API.
+ */
+export async function sendSummaryMessage({ phone, text }) {
+  const { phoneNumberId, token, configured } = getWhatsAppConfig();
+  const normalizedTo = normalizeWhatsAppPhone(phone);
+
+  if (!configured) {
+    return {
+      sent: false,
+      to: normalizedTo || null,
+      error: { message: 'WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_TOKEN is not configured.' },
+    };
+  }
+
+  if (!normalizedTo || normalizedTo.length < 10) {
+    return {
+      sent: false,
+      to: normalizedTo || null,
+      error: { message: 'Invalid phone number for summary delivery.' },
+    };
+  }
+
+  const url = `https://graph.facebook.com/${GRAPH_VERSION}/${phoneNumberId}/messages`;
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to: normalizedTo,
+        type: 'text',
+        text: { preview_url: false, body: String(text || '').slice(0, 4000) },
+      }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        sent: false,
+        to: normalizedTo,
+        status: response.status,
+        error: data?.error || data || { message: `Meta API returned ${response.status}` },
+      };
+    }
+    return {
+      sent: true,
+      to: normalizedTo,
+      message_id: data?.messages?.[0]?.id || null,
+    };
+  } catch (err) {
+    return {
+      sent: false,
+      to: normalizedTo,
+      error: { message: err?.message || 'Failed to reach Meta WhatsApp Cloud API.' },
+    };
+  }
+}
+
+/**
  * Send a 6-digit login OTP via Meta WhatsApp Cloud API.
  * Uses WHATSAPP_OTP_TEMPLATE_NAME if configured (approved Authentication/Utility template),
  * otherwise sends a direct WhatsApp text message (works inside the 24-hour session window).

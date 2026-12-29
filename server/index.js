@@ -8,6 +8,7 @@ import {
   sendLoginOtp,
   sendOfficerLoginOtp,
 } from './otp.js';
+import { sendSummaryMessage } from './whatsapp.js';
 import {
   SUPPORTED_TOOLS,
   getStateSnapshot,
@@ -194,6 +195,38 @@ app.post('/api/officer/verify-otp', async (req, res) => {
       contact_masked: check.aadhaar_masked,
       verified_at: new Date().toISOString(),
     },
+  });
+});
+
+/**
+ * POST /api/citizen/send-summary
+ * Sends eligible scheme summary via WhatsApp/SMS (console fallback if unconfigured).
+ */
+app.post('/api/citizen/send-summary', async (req, res) => {
+  const { phone, schemes = [], missingTotal = 0, language = 'en' } = req.body || {};
+  const schemeList = Array.isArray(schemes) && schemes.length
+    ? schemes.map((s) => `• ${s.title || s.name} (${s.amountLabel || ''})`).join('\n')
+    : '• Pension Scheme, YSR Cheyutha, Disability Benefit, Amma Vodi';
+
+  const bodyText =
+    `Sahayak AI / Sahaya Welfare Summary (${language.toUpperCase()}):\n` +
+    `${schemeList}\n\n` +
+    `Estimated annual benefits (prototype): ₹${Number(missingTotal || 0).toLocaleString('en-IN')}\n` +
+    `Visit your nearest Grama/Ward Sachivalayam or MeeSeva with Aadhaar & Rice Card for official verification.`;
+
+  console.log(`[SUMMARY] -> ${phone || 'no-phone'}\n${bodyText}`);
+
+  const waResult = phone
+    ? await sendSummaryMessage({ phone, text: bodyText })
+    : { sent: false, error: { message: 'No mobile number provided.' } };
+
+  return res.json({
+    ok: true,
+    sent: Boolean(waResult.sent),
+    message: waResult.sent
+      ? 'Summary sent to your WhatsApp/SMS!'
+      : 'Summary prepared & logged (WhatsApp sandbox not configured).',
+    error: waResult.error || null,
   });
 });
 
