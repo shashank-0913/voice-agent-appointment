@@ -620,3 +620,105 @@ export const SAHAYA_TEXT = {
     logout: 'Logout',
   },
 };
+
+export const CALL_OUTCOMES_I18N = {
+  en: {
+    title: 'Recent Call Outcomes',
+    subtitle: 'Synced from ExoCall webhooks',
+    phone: 'Phone',
+    scheme: 'Scheme',
+    status: 'Status',
+    nextSteps: 'Next Steps / Rejection Reason',
+    submittedForm: 'Submitted Form',
+    viewForm: 'View Form',
+    applied: 'Applied',
+    whyRejected: 'Why rejected',
+    nextStepLabel: 'Next step',
+    empty:
+      'No completed call outcomes yet. When an ExoCall webhook arrives, the scheme status, rejection reason, and next steps will appear here live.',
+    statuses: {
+      ACCEPTED: 'Accepted',
+      NEEDS_REVIEW: 'Needs Review',
+      REJECTED: 'Rejected',
+      DOCUMENTS_REQUIRED: 'Documents Required',
+    },
+    schemes: {
+      'NTR Bharosa Pension': 'NTR Bharosa Pension',
+      'General Welfare': 'General Welfare',
+      'Thalliki Vandanam': 'Thalliki Vandanam',
+      'PMMVY Maternity Benefit': 'PMMVY Maternity Benefit',
+      'Disability Pension': 'Disability Pension',
+      'Farmer Welfare (Rythu Bharosa)': 'Farmer Welfare (Rythu Bharosa)',
+      'Housing Assistance': 'Housing Assistance',
+    },
+    defaultNextSteps:
+      'Visit your nearest Ward/Village Sachivalayam with your Aadhaar card and white ration card for final verification.',
+  },
+  te: {
+    title: 'ఇటీవలి కాల్ ఫలితాలు',
+    subtitle: 'ExoCall వెబ్‌హుక్‌ల నుండి సింక్ చేయబడింది',
+    phone: 'ఫోన్',
+    scheme: 'పథకం',
+    status: 'స్థితి',
+    nextSteps: 'తదుపరి చర్యలు / తిరస్కరణ కారణం',
+    submittedForm: 'సమర్పించిన ఫారమ్',
+    viewForm: 'ఫారమ్ చూడండి',
+    applied: 'దరఖాస్తు చేయబడింది',
+    whyRejected: 'తిరస్కరణ కారణం',
+    nextStepLabel: 'తదుపరి చర్య',
+    empty:
+      'ఇంకా కాల్ ఫలితాలు లేవు. ExoCall వెబ్‌హుక్ వచ్చిన వెంటనే పథకం స్థితి మరియు తదుపరి చర్యలు ఇక్కడ కనిపిస్తాయి.',
+    statuses: {
+      ACCEPTED: 'ఆమోదించబడింది',
+      NEEDS_REVIEW: 'సమీక్ష అవసరం',
+      REJECTED: 'తిరస్కరించబడింది',
+      DOCUMENTS_REQUIRED: 'పత్రాలు అవసరం',
+    },
+    schemes: {
+      'NTR Bharosa Pension': 'ఎన్టీఆర్ భరోసా పెన్షన్',
+      'General Welfare': 'సాధారణ సంక్షేమం',
+      'Thalliki Vandanam': 'తల్లికి వందనం',
+      'PMMVY Maternity Benefit': 'PMMVY మాతృత్వ సహాయం',
+      'Disability Pension': 'వికలాంగుల పెన్షన్',
+      'Farmer Welfare (Rythu Bharosa)': 'రైతు సంక్షేమం (రైతు భరోసా)',
+      'Housing Assistance': 'గృహ సహాయం',
+    },
+    defaultNextSteps:
+      'తుది ధృవీకరణ కోసం మీ ఆధార్ కార్డు మరియు తెల్ల రేషన్ కార్డుతో సమీపంలోని వార్డ్/గ్రామ సచివాలయాన్ని సందర్శించండి.',
+  },
+  tenglish: {
+    title: 'Recent Call Outcomes',
+    subtitle: 'ExoCall webhooks nundi sync ayyindi',
+    phone: 'Phone',
+    scheme: 'Pathakam',
+    status: 'Status',
+    nextSteps: 'Next Steps / Rejection Karanam',
+    submittedForm: 'Submit chesina Form',
+    viewForm: 'Form Choodandi',
+    applied: 'Apply ayyindi',
+    whyRejected: 'Reject karanam',
+    nextStepLabel: 'Next step',
+    empty:
+      'Inka call outcomes levu. ExoCall webhook vachinappudu scheme status mariyu next steps ikkada kanipistayi.',
+    statuses: {
+      ACCEPTED: 'Approve ayyindi',
+      NEEDS_REVIEW: 'Review avasaram',
+      REJECTED: 'Reject ayyindi',
+      DOCUMENTS_REQUIRED: 'Documents kavali',
+    },
+    schemes: {
+      'NTR Bharosa Pension': 'NTR Bharosa Pension',
+      'General Welfare': 'General Welfare',
+      'Thalliki Vandanam': 'Thalliki Vandanam',
+      'PMMVY Maternity Benefit': 'PMMVY Maternity Benefit',
+      'Disability Pension': 'Disability Pension',
+      'Farmer Welfare (Rythu Bharosa)': 'Farmer Welfare (Rythu Bharosa)',
+      'Housing Assistance': 'Housing Assistance',
+    },
+    defaultNextSteps:
+      'Final verification kosam mee Aadhaar card mariyu white ration card tho daggaralo unna Ward/Village Sachivalayam ki vellandi.',
+  },
+};
+
+// Alias for the dashboard's Tenglish language toggle key ('te-en')
+CALL_OUTCOMES_I18N['te-en'] = CALL_OUTCOMES_I18N.tenglish;

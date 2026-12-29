@@ -29,7 +29,12 @@ import {
 import { ScamAlertBanner } from './ScamAlertBanner';
 import { SahayaDocumentsModal } from './SahayaDocumentsModal';
 import { TalkToOfficerModal } from './TalkToOfficerModal';
-import { SAHAYA_SCHEMES, SAHAYA_TEXT, SCHEME_CATEGORIES } from '../lib/sahayaCopy';
+import {
+  CALL_OUTCOMES_I18N,
+  SAHAYA_SCHEMES,
+  SAHAYA_TEXT,
+  SCHEME_CATEGORIES,
+} from '../lib/sahayaCopy';
 import { speakTelugu } from '../lib/speech';
 
 const FONT_SCALES = [
@@ -289,6 +294,7 @@ export function SahayaDashboard({
   const [summaryToast, setSummaryToast] = useState(null);
 
   const t = SAHAYA_TEXT[language] || SAHAYA_TEXT.te;
+  const co = CALL_OUTCOMES_I18N[language] || CALL_OUTCOMES_I18N.en;
   const fontScale = FONT_SCALES[fontScaleIdx];
 
   // Match booked appointments specifically to their exact scheme name / code
@@ -831,15 +837,13 @@ export function SahayaDashboard({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5">
             <div className="flex items-center gap-2">
               <Phone className="h-4 w-4 text-[#0E4194]" />
-              <h2 className="text-sm font-bold text-[#0F172A]">
-                Recent Call Outcomes
-              </h2>
+              <h2 className="text-sm font-bold text-[#0F172A]">{co.title}</h2>
               <span className="rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 text-[10.5px] font-semibold text-[#1D4ED8]">
                 {(dashboardState.call_logs || []).length}
               </span>
             </div>
             <span className="text-[11px] font-medium text-[#64748B]">
-              Synced from ExoCall webhooks
+              {co.subtitle}
             </span>
           </div>
 
@@ -847,12 +851,12 @@ export function SahayaDashboard({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#E2E8F0] bg-white text-[#475569] text-xs font-semibold">
-                  <th className="p-3.5">Phone</th>
-                  <th className="p-3.5">Scheme</th>
-                  <th className="p-3.5">Status</th>
-                  <th className="p-3.5">Next Steps / Rejection Reason</th>
+                  <th className="p-3.5">{co.phone}</th>
+                  <th className="p-3.5">{co.scheme}</th>
+                  <th className="p-3.5">{co.status}</th>
+                  <th className="p-3.5">{co.nextSteps}</th>
                   <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600">
-                    Submitted Form
+                    {co.submittedForm}
                   </th>
                 </tr>
               </thead>
@@ -863,93 +867,91 @@ export function SahayaDashboard({
                       colSpan={5}
                       className="p-8 text-center text-xs text-[#64748B]"
                     >
-                      No completed call outcomes yet. When an ExoCall webhook arrives, the
-                      scheme status, rejection reason, and next steps will appear here live.
+                      {co.empty}
                     </td>
                   </tr>
                 ) : (
-                  (dashboardState.call_logs || []).map((log) => (
-                    <tr
-                      key={log.id}
-                      className="border-b border-[#F1F5F9] last:border-b-0 align-top hover:bg-[#F8FAFC]/60 transition"
-                    >
-                      <td className="p-3.5 font-mono text-xs text-[#0F172A] whitespace-nowrap">
-                        {log.phone || '—'}
-                      </td>
-                      <td className="p-3.5 text-xs font-semibold text-[#0F172A] whitespace-nowrap">
-                        <div>{log.scheme_name || 'General Welfare'}</div>
-                        {log.application_status?.toUpperCase() === 'APPLIED' && (
-                          <p className="mt-1 text-xs font-semibold text-blue-700 font-mono">
-                            ✅ Applied — ID: {log.application_id}
-                          </p>
-                        )}
-                      </td>
-                      <td className="p-3.5 whitespace-nowrap">
-                        {log.scheme_status === 'ACCEPTED' && (
-                          <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                            Accepted
-                          </span>
-                        )}
-                        {log.scheme_status === 'REJECTED' && (
-                          <span className="inline-flex rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold text-red-700">
-                            Rejected
-                          </span>
-                        )}
-                        {log.scheme_status !== 'ACCEPTED' &&
-                          log.scheme_status !== 'REJECTED' && (
-                            <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-                              {log.scheme_status || 'Needs Review'}
+                  (dashboardState.call_logs || []).map((log) => {
+                    const statusKey = (log.scheme_status || 'NEEDS_REVIEW').toUpperCase();
+                    const statusLabel =
+                      co.statuses[statusKey] || log.scheme_status || co.statuses.NEEDS_REVIEW;
+                    const schemeLabel =
+                      co.schemes[log.scheme_name] ||
+                      log.scheme_name ||
+                      co.schemes['General Welfare'];
+                    const isDefaultEnglishNextStep =
+                      !log.next_steps ||
+                      log.next_steps.startsWith(
+                        'Visit your nearest Ward/Village Sachivalayam'
+                      );
+                    const nextStepsText = isDefaultEnglishNextStep
+                      ? co.defaultNextSteps
+                      : log.next_steps;
+
+                    return (
+                      <tr
+                        key={log.id}
+                        className="border-b border-[#F1F5F9] last:border-b-0 align-top hover:bg-[#F8FAFC]/60 transition"
+                      >
+                        <td className="p-3.5 font-mono text-xs text-[#0F172A] whitespace-nowrap">
+                          {log.phone || '—'}
+                        </td>
+                        <td className="p-3.5 text-xs font-semibold text-[#0F172A] whitespace-nowrap">
+                          <div>{schemeLabel}</div>
+                          {log.application_status?.toUpperCase() === 'APPLIED' && (
+                            <p className="mt-1 text-xs font-semibold text-blue-700 font-mono">
+                              ✅ {co.applied} — ID: {log.application_id}
+                            </p>
+                          )}
+                        </td>
+                        <td className="p-3.5 whitespace-nowrap">
+                          {statusKey === 'ACCEPTED' && (
+                            <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                              {statusLabel}
                             </span>
                           )}
-                      </td>
-                      <td className="p-3.5 text-xs text-[#334155] max-w-md whitespace-pre-line leading-relaxed">
-                        {log.scheme_status === 'REJECTED' ? (
-                          <>
-                            <p className="font-semibold text-red-700">
-                              Why rejected:{' '}
-                              {log.rejection_reason || 'Eligibility criteria not met.'}
-                            </p>
-                            <p className="mt-1 text-[#475569]">
-                              Next step:{' '}
-                              {log.next_steps ||
-                                'Visit your Ward/Village Sachivalayam for guidance.'}
-                            </p>
-                          </>
-                        ) : (
-                          <p className="text-emerald-800">
-                            {log.next_steps ||
-                              'Visit your Ward/Village Sachivalayam for final verification.'}
-                          </p>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-sm whitespace-nowrap">
-                        {log.application_status?.toUpperCase() === 'APPLIED' ? (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedApplication(log)}
-                            className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition"
-                          >
-                            View Form ({log.application_id})
-                          </button>
-                        ) : (
-                          <span className="text-xs text-gray-400">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-sm whitespace-nowrap">
-                        {log.application_status?.toUpperCase() === 'APPLIED' ? (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedApplication(log)}
-                            className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition"
-                          >
-                            View Form ({log.application_id})
-                          </button>
-                        ) : (
-                          <span className="text-xs text-gray-400">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
+                          {statusKey === 'REJECTED' && (
+                            <span className="inline-flex rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold text-red-700">
+                              {statusLabel}
+                            </span>
+                          )}
+                          {statusKey !== 'ACCEPTED' && statusKey !== 'REJECTED' && (
+                            <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                              {statusLabel}
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3.5 text-xs text-[#334155] max-w-md whitespace-pre-line leading-relaxed">
+                          {statusKey === 'REJECTED' ? (
+                            <>
+                              <p className="font-semibold text-red-700">
+                                {co.whyRejected}:{' '}
+                                {log.rejection_reason || 'Eligibility criteria not met.'}
+                              </p>
+                              <p className="mt-1 text-[#475569]">
+                                {co.nextStepLabel}: {nextStepsText}
+                              </p>
+                            </>
+                          ) : (
+                            <p className="text-emerald-800">{nextStepsText}</p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-sm whitespace-nowrap">
+                          {log.application_status?.toUpperCase() === 'APPLIED' ? (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedApplication(log)}
+                              className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition"
+                            >
+                              {co.viewForm} ({log.application_id})
+                            </button>
+                          ) : (
+                            <span className="text-xs text-gray-400">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
