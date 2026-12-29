@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarPlus, CheckCircle2, FileText, X } from 'lucide-react';
+import { CalendarPlus, CheckCircle2, ClipboardList, FileText, X } from 'lucide-react';
 
 export function SahayaDocumentsModal({
   scheme,
@@ -7,6 +7,7 @@ export function SahayaDocumentsModal({
   isApplied = false,
   onClose,
   onBookSlot,
+  onFillForm,
 }) {
   if (!scheme) return null;
 
@@ -89,6 +90,19 @@ export function SahayaDocumentsModal({
           >
             Close
           </button>
+          {onFillForm && (
+            <button
+              type="button"
+              onClick={() => {
+                onFillForm(scheme);
+                onClose();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#0E4194]/40 bg-[#EFF6FF] px-4 py-2 text-xs font-semibold text-[#0B3B8C] hover:bg-[#DBEAFE] transition"
+            >
+              <ClipboardList className="h-3.5 w-3.5" />
+              Fill Application Form
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {

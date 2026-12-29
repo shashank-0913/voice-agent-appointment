@@ -1,21 +1,34 @@
 import React, { useMemo, useState } from 'react';
 import {
+  BadgeIndianRupee,
   Check,
   CheckCircle2,
+  CreditCard,
+  FileBadge2,
   FileText,
+  Flame,
   Gift,
+  GraduationCap,
+  HeartPulse,
+  Home,
+  Landmark,
   LogOut,
   MessageSquare,
   Mic,
   MicOff,
   Phone,
+  Search,
+  ShieldCheck,
   Sparkles,
+  Sprout,
   User,
+  Users,
+  WalletCards,
 } from 'lucide-react';
 import { ScamAlertBanner } from './ScamAlertBanner';
 import { SahayaDocumentsModal } from './SahayaDocumentsModal';
 import { TalkToOfficerModal } from './TalkToOfficerModal';
-import { SAHAYA_SCHEMES, SAHAYA_TEXT } from '../lib/sahayaCopy';
+import { SAHAYA_SCHEMES, SAHAYA_TEXT, SCHEME_CATEGORIES } from '../lib/sahayaCopy';
 
 const FONT_SCALES = [
   { id: 'normal', label: 'A±', className: 'text-[100%]' },
@@ -143,17 +156,45 @@ function SchemeAvatar({ kind }) {
     );
   }
   // Amma Vodi: smiling schoolboy with white shirt & blue backpack
+  if (kind === 'education') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-14 w-14 shrink-0" aria-hidden="true">
+        <rect x="16" y="38" width="32" height="22" rx="8" fill="#1D4ED8" />
+        <path d="M21 40h22v20H21z" fill="#FFFFFF" />
+        <path d="M17 40h5v18h-5zM42 40h5v18h-5z" fill="#2563EB" />
+        <circle cx="32" cy="25" r="12" fill="#FCD9BD" />
+        <path d="M20 23c0-8 5-13 12-13s12 5 12 13c-3-4-7-5-12-5s-9 1-12 5z" fill="#1E293B" />
+        <circle cx="27.5" cy="26" r="1.2" fill="#0F172A" />
+        <circle cx="36.5" cy="26" r="1.2" fill="#0F172A" />
+        <path d="M28 31.5c2 2 6 2 8 0" stroke="#9A3412" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  const iconMap = {
+    widow: { Icon: Users, bg: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200/70' },
+    artisan: { Icon: Landmark, bg: 'bg-indigo-50', text: 'text-indigo-700', border: 'border-indigo-200/70' },
+    gas: { Icon: Flame, bg: 'bg-orange-50', text: 'text-orange-600', border: 'border-orange-200/70' },
+    loan: { Icon: BadgeIndianRupee, bg: 'bg-teal-50', text: 'text-teal-700', border: 'border-teal-200/70' },
+    nestham: { Icon: WalletCards, bg: 'bg-pink-50', text: 'text-pink-700', border: 'border-pink-200/70' },
+    tuition: { Icon: GraduationCap, bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200/70' },
+    hostel: { Icon: Home, bg: 'bg-sky-50', text: 'text-sky-700', border: 'border-sky-200/70' },
+    farmer: { Icon: Sprout, bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200/70' },
+    insurance: { Icon: ShieldCheck, bg: 'bg-green-50', text: 'text-green-700', border: 'border-green-200/70' },
+    croploan: { Icon: BadgeIndianRupee, bg: 'bg-lime-50', text: 'text-lime-700', border: 'border-lime-200/70' },
+    health: { Icon: HeartPulse, bg: 'bg-rose-50', text: 'text-rose-600', border: 'border-rose-200/70' },
+    housing: { Icon: Home, bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200/70' },
+    certificate: { Icon: FileBadge2, bg: 'bg-slate-100', text: 'text-[#0B3B8C]', border: 'border-slate-200' },
+    ration: { Icon: CreditCard, bg: 'bg-cyan-50', text: 'text-cyan-700', border: 'border-cyan-200/70' },
+  };
+  const cfg = iconMap[kind] || iconMap.certificate;
+  const Icon = cfg.Icon;
   return (
-    <svg viewBox="0 0 64 64" className="h-14 w-14 shrink-0" aria-hidden="true">
-      <rect x="16" y="38" width="32" height="22" rx="8" fill="#1D4ED8" />
-      <path d="M21 40h22v20H21z" fill="#FFFFFF" />
-      <path d="M17 40h5v18h-5zM42 40h5v18h-5z" fill="#2563EB" />
-      <circle cx="32" cy="25" r="12" fill="#FCD9BD" />
-      <path d="M20 23c0-8 5-13 12-13s12 5 12 13c-3-4-7-5-12-5s-9 1-12 5z" fill="#1E293B" />
-      <circle cx="27.5" cy="26" r="1.2" fill="#0F172A" />
-      <circle cx="36.5" cy="26" r="1.2" fill="#0F172A" />
-      <path d="M28 31.5c2 2 6 2 8 0" stroke="#9A3412" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-    </svg>
+    <div
+      className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border ${cfg.bg} ${cfg.text} ${cfg.border}`}
+    >
+      <Icon className="h-7 w-7" strokeWidth={1.9} />
+    </div>
   );
 }
 
@@ -227,6 +268,7 @@ export function SahayaDashboard({
   onToggleVoice,
   onOpenAssistant,
   onBookOfficeSlot,
+  onStartApplicationForm,
   onSendSummary,
   bookingConfirmation,
   onDismissBookingConfirmation,
@@ -236,6 +278,8 @@ export function SahayaDashboard({
   const [language, setLanguage] = useState('te');
   const [fontScaleIdx, setFontScaleIdx] = useState(0);
   const [activeStep, setActiveStep] = useState(1);
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [schemeSearch, setSchemeSearch] = useState('');
   const [selectedScheme, setSelectedScheme] = useState(null);
   const [officerModalOpen, setOfficerModalOpen] = useState(false);
   const [sendingSummary, setSendingSummary] = useState(false);
@@ -244,29 +288,52 @@ export function SahayaDashboard({
   const t = SAHAYA_TEXT[language] || SAHAYA_TEXT.te;
   const fontScale = FONT_SCALES[fontScaleIdx];
 
-  const appliedSchemeCodes = useMemo(() => {
-    const codes = new Set();
+  // Match booked appointments specifically to their exact scheme name / code
+  const appliedSchemeIds = useMemo(() => {
+    const matched = new Set();
     for (const appt of dashboardState.office_appointments || []) {
-      const svc = String(appt.service_type || '').toLowerCase();
-      if (svc.includes('pension') || svc.includes('ntr')) codes.add('NTR_BHAROSA');
-      if (svc.includes('cheyutha')) codes.add('YSR_CHEYUTHA');
-      if (svc.includes('sadarem') || svc.includes('disab')) codes.add('SADAREM');
-      if (svc.includes('amma') || svc.includes('thalliki') || svc.includes('edu')) {
-        codes.add('THALLIKI_VANDANAM');
+      const svc = String(appt.service_type || '').trim().toLowerCase();
+      if (!svc) continue;
+      for (const s of SAHAYA_SCHEMES) {
+        const en = s.title.en.toLowerCase();
+        const shortBase = en.split('(')[0].split('/')[0].trim();
+        if (
+          svc === en ||
+          svc === s.code.toLowerCase() ||
+          (shortBase.length >= 5 && svc.includes(shortBase))
+        ) {
+          matched.add(s.id);
+        }
       }
     }
-    return codes;
+    return matched;
   }, [dashboardState.office_appointments]);
 
+  const filteredSchemes = useMemo(() => {
+    const q = schemeSearch.trim().toLowerCase();
+    return SAHAYA_SCHEMES.filter((s) => {
+      const catOk = activeCategory === 'all' || s.category === activeCategory;
+      if (!catOk) return false;
+      if (!q) return true;
+      return (
+        s.title.en.toLowerCase().includes(q) ||
+        s.title.te.toLowerCase().includes(q) ||
+        s.title['te-en'].toLowerCase().includes(q) ||
+        s.amountLabel.en.toLowerCase().includes(q) ||
+        s.category.toLowerCase().includes(q)
+      );
+    });
+  }, [activeCategory, schemeSearch]);
+
   const currentStep = useMemo(() => {
-    if (appliedSchemeCodes.size > 0 || (dashboardState.office_appointments || []).length > 0) {
+    if (appliedSchemeIds.size > 0 || (dashboardState.office_appointments || []).length > 0) {
       return 4;
     }
     if (selectedScheme) return 3;
     if ((dashboardState.eligibility_checks || []).length > 0) return 2;
     return activeStep;
   }, [
-    appliedSchemeCodes,
+    appliedSchemeIds,
     dashboardState.office_appointments,
     selectedScheme,
     dashboardState.eligibility_checks,
@@ -308,7 +375,7 @@ export function SahayaDashboard({
 
   const handleSendSummary = async () => {
     setSendingSummary(true);
-    const unapplied = SAHAYA_SCHEMES.filter((s) => !appliedSchemeCodes.has(s.code));
+    const unapplied = SAHAYA_SCHEMES.filter((s) => !appliedSchemeIds.has(s.id));
     const res = await onSendSummary({
       phone: session?.phone || '',
       language,
@@ -613,46 +680,88 @@ export function SahayaDashboard({
           </div>
         </section>
 
-        {/* 4. "YOUR ELIGIBLE SCHEMES" 4-CARD GRID */}
+        {/* 4. "YOUR ELIGIBLE SCHEMES" EXPANDED 18-SCHEME DIRECTORY */}
         <section>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-[17px] font-bold text-[#0F172A]">
               <Sparkles className="h-4 w-4 text-[#F59E0B] fill-[#FBBF24]" />
               <span>{t.eligibleHeading}</span>
+              <span className="ml-1 text-xs font-semibold text-[#64748B]">
+                ({filteredSchemes.length})
+              </span>
             </h2>
             <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800">
               Simulated / Prototype
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            {SAHAYA_SCHEMES.map((scheme) => {
+          {/* Category Filter Pill Bar + Compact Search Bar */}
+          <div className="mb-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {SCHEME_CATEGORIES.map((cat) => {
+                const count =
+                  cat.id === 'all'
+                    ? SAHAYA_SCHEMES.length
+                    : SAHAYA_SCHEMES.filter((s) => s.category === cat.id).length;
+                const active = activeCategory === cat.id;
+                const label = cat.label[language] || cat.label.en;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setActiveCategory(cat.id)}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition whitespace-nowrap ${
+                      active
+                        ? 'bg-[#0E4194] text-white shadow-sm'
+                        : 'border border-[#CBD5E1] bg-white text-[#334155] hover:border-[#93C5FD] hover:text-[#0B3B8C]'
+                    }`}
+                  >
+                    {cat.id === 'all' ? `${label} (${count})` : label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="relative w-full lg:w-64 shrink-0">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#94A3B8]" />
+              <input
+                type="text"
+                value={schemeSearch}
+                onChange={(e) => setSchemeSearch(e.target.value)}
+                placeholder={t.searchPlaceholder || 'Search schemes...'}
+                className="h-9 w-full rounded-full border border-[#CBD5E1] bg-white pl-8 pr-3.5 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/15"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {filteredSchemes.map((scheme) => {
               const title = scheme.title[language] || scheme.title.en;
               const amount = scheme.amountLabel[language] || scheme.amountLabel.en;
-              const isApplied = appliedSchemeCodes.has(scheme.code);
+              const isApplied = appliedSchemeIds.has(scheme.id);
 
               return (
                 <div
                   key={scheme.id}
                   className="flex flex-col rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.08)] hover:border-[#93C5FD] transition"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-start gap-3">
                     <SchemeAvatar kind={scheme.iconKind} />
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-[14px] font-extrabold text-[#0F172A] leading-tight truncate">
+                      <h3 className="text-[13.5px] font-extrabold text-[#0F172A] leading-snug line-clamp-2 min-h-[2.3rem]">
                         {title}
                       </h3>
-                      <p className="mt-0.5 text-[15px] font-extrabold text-[#0B3B8C]">
+                      <p className="mt-1 text-[14px] font-extrabold text-[#0B3B8C]">
                         {amount}
                       </p>
                       <span
-                        className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
                           isApplied
                             ? 'bg-sky-100 text-sky-800'
                             : 'bg-[#DCFCE7] text-[#15803D]'
                         }`}
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.5} />
+                        <CheckCircle2 className="h-3 w-3" strokeWidth={2.5} />
                         {isApplied ? t.appliedBadge : t.eligibleBadge}
                       </span>
                     </div>
@@ -661,15 +770,23 @@ export function SahayaDashboard({
                   <button
                     type="button"
                     onClick={() => handleOpenDocs(scheme)}
-                    className="mt-3.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#0E4194] px-4 text-xs font-semibold text-white hover:bg-[#1D4ED8] transition"
+                    className="mt-auto pt-3.5"
                   >
-                    <FileText className="h-3.5 w-3.5" />
-                    <span>{t.docsButton}</span>
+                    <span className="flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#0E4194] px-4 text-xs font-semibold text-white hover:bg-[#1D4ED8] transition">
+                      <FileText className="h-3.5 w-3.5" />
+                      <span>{t.docsButton}</span>
+                    </span>
                   </button>
                 </div>
               );
             })}
           </div>
+
+          {filteredSchemes.length === 0 && (
+            <div className="mt-4 rounded-2xl border border-dashed border-[#CBD5E1] py-10 text-center text-sm text-[#64748B]">
+              No schemes matched your search. Clear the filter to view all 18 schemes.
+            </div>
+          )}
         </section>
 
         {/* BOTTOM ACTION BAR */}
@@ -701,9 +818,12 @@ export function SahayaDashboard({
       <SahayaDocumentsModal
         scheme={selectedScheme}
         language={language}
-        isApplied={selectedScheme ? appliedSchemeCodes.has(selectedScheme.code) : false}
+        isApplied={selectedScheme ? appliedSchemeIds.has(selectedScheme.id) : false}
         onClose={() => setSelectedScheme(null)}
         onBookSlot={handleBookFromModal}
+        onFillForm={(scheme) => {
+          onStartApplicationForm?.(scheme);
+        }}
       />
 
       {/* Talk to an Officer / Quick Slot Modal */}

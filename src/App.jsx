@@ -1025,6 +1025,19 @@ export default function App() {
         onBookOfficeSlot={async (payload) =>
           runTool('book_office_slot', payload, 'live')
         }
+        onStartApplicationForm={(scheme) => {
+          const name = scheme?.title?.en || scheme?.name || '';
+          setApplicationForm((prev) => ({
+            ...prev,
+            scheme_name: name,
+            phone: prev.phone || session?.phone || '',
+          }));
+          setHighlightedFields(['scheme_name']);
+          setFormDrawerOpen(true);
+          setTimeout(() => {
+            setHighlightedFields((cur) => cur.filter((k) => k !== 'scheme_name'));
+          }, 2200);
+        }}
         onSendSummary={sendCitizenSummary}
         bookingConfirmation={bookingConfirmation}
         onDismissBookingConfirmation={() => setBookingConfirmation(null)}
