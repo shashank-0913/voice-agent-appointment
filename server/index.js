@@ -2,12 +2,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
 import { PROMPT_METADATA } from './prompts.js';
-import {
-  consumeLoginOtp,
-  consumeOfficerLoginOtp,
-  sendLoginOtp,
-  sendOfficerLoginOtp,
-} from './otp.js';
+import { consumeLoginOtp, sendLoginOtp } from './otp.js';
 import { sendSummaryMessage } from './whatsapp.js';
 import {
   SUPPORTED_TOOLS,
@@ -153,50 +148,6 @@ app.post('/api/auth/verify-otp', async (req, res) => {
       error: err.message || 'Invalid or expired OTP',
     });
   }
-});
-
-/**
- * POST /api/officer/send-otp
- * Accepts { aadhaar_masked, aadhaar_hash, phone } (never raw Aadhaar).
- */
-app.post('/api/officer/send-otp', async (req, res) => {
-  try {
-    const result = await sendOfficerLoginOtp(req.body || {});
-    return res.json(result);
-  } catch (err) {
-    return res.status(err.statusCode || 400).json({
-      ok: false,
-      error: err.message || 'Unable to send officer OTP.',
-    });
-  }
-});
-
-/**
- * POST /api/officer/verify-otp
- * Verifies the 6-digit officer OTP (or "123456" if ALLOW_DEMO_OTP=true).
- */
-app.post('/api/officer/verify-otp', async (req, res) => {
-  const check = consumeOfficerLoginOtp(req.body || {});
-  if (!check.valid) {
-    return res.status(400).json({
-      ok: false,
-      error: check.error || 'Invalid or expired OTP',
-    });
-  }
-
-  return res.json({
-    ok: true,
-    verified: true,
-    session: {
-      role: 'officer',
-      full_name: 'Duty Officer',
-      aadhaar_masked: check.aadhaar_masked,
-      phone: check.phone,
-      phone_masked: check.phone_masked,
-      contact_masked: check.aadhaar_masked,
-      verified_at: new Date().toISOString(),
-    },
-  });
 });
 
 /**

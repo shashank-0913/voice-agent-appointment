@@ -475,11 +475,12 @@ export function SahayaDashboard({
             <button
               type="button"
               onClick={onLogout}
-              title={t.switchPortal}
-              aria-label={t.switchPortal}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#CBD5E1] bg-white text-[#475569] hover:border-red-300 hover:bg-red-50 hover:text-red-600 transition"
+              title={t.logout}
+              aria-label={t.logout}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white px-3 text-[11px] font-semibold text-[#475569] hover:border-red-300 hover:bg-red-50 hover:text-red-600 transition"
             >
               <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{t.logout}</span>
             </button>
           </div>
         </div>

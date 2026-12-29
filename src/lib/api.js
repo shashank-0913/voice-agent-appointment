@@ -157,47 +157,6 @@ export async function verifyCitizenOtp({
   }
 }
 
-export async function sendOfficerOtp({ aadhaar_masked, aadhaar_hash, phone }) {
-  try {
-    const res = await fetch(buildUrl('/api/officer/send-otp'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ aadhaar_masked, aadhaar_hash, phone }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      return { ok: false, error: data.error || 'Unable to send officer OTP.' };
-    }
-    return data;
-  } catch {
-    return {
-      ok: false,
-      error: 'Unable to reach OTP server. Make sure the backend server is running.',
-    };
-  }
-}
-
-export async function verifyOfficerOtp({ aadhaar_masked, aadhaar_hash, phone, otp }) {
-  const cleanOtp = String(otp || '').replace(/\D/g, '').trim();
-  try {
-    const res = await fetch(buildUrl('/api/officer/verify-otp'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ aadhaar_masked, aadhaar_hash, phone, otp: cleanOtp }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      return { ok: false, error: data.error || 'Invalid or expired OTP' };
-    }
-    return data;
-  } catch {
-    return {
-      ok: false,
-      error: 'Unable to reach OTP server. Make sure the backend server is running.',
-    };
-  }
-}
-
 export async function patchAppointmentStatus(id, status, currentState) {
   try {
     const res = await fetch(buildUrl(`/api/appointments/${encodeURIComponent(id)}`), {

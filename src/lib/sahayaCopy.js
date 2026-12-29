@@ -565,7 +565,7 @@ export const SAHAYA_TEXT = {
     sendSummary: 'SMS ద్వారా సారాంశం పంపండి',
     sendingSummary: 'పంపుతున్నాను...',
     bookSlot: 'సచివాలయ స్లాట్ బుక్ చేయండి',
-    switchPortal: 'పోర్టల్ మార్చండి',
+    logout: 'లాగ్ అవుట్',
   },
   en: {
     tagline: 'Voice. Support. Schemes.',
@@ -591,7 +591,7 @@ export const SAHAYA_TEXT = {
     sendSummary: 'Send summary by SMS',
     sendingSummary: 'Sending...',
     bookSlot: 'Book Sachivalayam Slot',
-    switchPortal: 'Switch Portal',
+    logout: 'Logout',
   },
   'te-en': {
     tagline: 'Voice. Support. Schemes.',
@@ -617,6 +617,6 @@ export const SAHAYA_TEXT = {
     sendSummary: 'Send summary by SMS',
     sendingSummary: 'Sending...',
     bookSlot: 'Book Sachivalayam Slot',
-    switchPortal: 'Switch Portal',
+    logout: 'Logout',
   },
 };

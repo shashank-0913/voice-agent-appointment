@@ -1,8 +1,5 @@
 /**
- * Role-based session & verification helpers.
- *  - Citizens verify via Mobile (WhatsApp OTP) or Email.
- *  - Officers verify via masked + SHA-256 hashed Aadhaar + registered Mobile OTP.
- *  - Raw 12-digit Aadhaar numbers are NEVER persisted anywhere.
+ * Citizen contact verification & session helpers (Mobile WhatsApp OTP / Email OTP).
  */
 
 export function validateIndianMobile(raw) {
@@ -34,42 +31,14 @@ export function maskEmail(raw) {
   return `${local.slice(0, 1)}•••@${domain}`;
 }
 
-export function formatAadhaarInput(raw) {
-  const digits = String(raw || '').replace(/\D/g, '').slice(0, 12);
-  return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
-}
-
-export function validateAadhaar12(raw) {
-  const digits = String(raw || '').replace(/\D/g, '');
-  if (digits.length !== 12) {
-    return 'Enter a valid 12-digit Officer Aadhaar number.';
-  }
-  return null;
-}
-
-export function maskAadhaar(raw) {
-  const digits = String(raw || '').replace(/\D/g, '');
-  return `XXXX-XXXX-${digits.slice(-4).padStart(4, '0')}`;
-}
-
-export async function sha256Hex(raw) {
-  const digits = String(raw || '').replace(/\D/g, '');
-  const encoder = new TextEncoder();
-  const data = encoder.encode(digits);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
-
-export const SESSION_STORAGE_KEY = 'sahayak-portal-session';
+export const SESSION_STORAGE_KEY = 'sahayak-citizen-session';
 
 export function loadSavedSession() {
   try {
     const raw = localStorage.getItem(SESSION_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!parsed?.role || (parsed.role !== 'citizen' && parsed.role !== 'officer')) {
+    if (!parsed?.contact_masked || !parsed?.channel) {
       return null;
     }
     return parsed;
@@ -79,27 +48,8 @@ export function loadSavedSession() {
 }
 
 export function saveSession(session) {
-  if (session.role === 'officer') {
-    const safeOfficer = {
-      role: 'officer',
-      full_name: session.full_name || 'Duty Officer',
-      aadhaar_masked: session.aadhaar_masked || 'XXXX-XXXX-0000',
-      phone: String(session.phone || '').replace(/\D/g, '').slice(-10),
-      phone_masked: session.phone_masked || maskMobileNumber(session.phone),
-      contact_masked: session.aadhaar_masked || 'XXXX-XXXX-0000',
-      verified_at: session.verified_at || new Date().toISOString(),
-    };
-    try {
-      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(safeOfficer));
-    } catch {
-      // Ignore storage errors
-    }
-    return safeOfficer;
-  }
-
   const channel = session.channel === 'email' ? 'email' : 'phone';
-  const safeCitizen = {
-    role: 'citizen',
+  const safeSession = {
     citizen_id: session.citizen_id || null,
     full_name: session.full_name || 'Citizen',
     channel,
@@ -119,11 +69,11 @@ export function saveSession(session) {
     verified_at: session.verified_at || new Date().toISOString(),
   };
   try {
-    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(safeCitizen));
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(safeSession));
   } catch {
     // Ignore storage errors
   }
-  return safeCitizen;
+  return safeSession;
 }
 
 export function clearSavedSession() {

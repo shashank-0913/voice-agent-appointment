@@ -23,7 +23,6 @@ import {
   fetchServerState,
   fetchSignedUrl,
   invokeAgentTool,
-  patchAppointmentStatus,
   patchGrievanceStatus,
   resetAllState,
   sendCitizenSummary,
@@ -40,9 +39,6 @@ import { ScamAlertBanner } from './components/ScamAlertBanner';
 import { SchemeDetailModal } from './components/SchemeDetailModal';
 import { VoiceAssistantDrawer } from './components/VoiceAssistantDrawer';
 import { LoginGate } from './components/LoginGate';
-import { RoleSelectionScreen } from './components/RoleSelectionScreen';
-import { OfficerLoginGate } from './components/OfficerLoginGate';
-import { OfficerDashboard } from './components/OfficerDashboard';
 import { SahayaDashboard } from './components/SahayaDashboard';
 import { LiveApplicationFormDrawer } from './components/LiveApplicationFormDrawer';
 import {
@@ -133,20 +129,14 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Role-based route guards
+  // Citizen-only routing: / -> Citizen Login (or /portal if logged in), /portal -> Sahaya Dashboard
   useEffect(() => {
-    if (pathname === '/portal' && session?.role !== 'citizen') {
-      navigate('/login', { replace: true });
-    } else if (pathname === '/officer' && session?.role !== 'officer') {
-      navigate('/officer/login', { replace: true });
-    } else if (pathname === '/login' && session?.role === 'citizen') {
+    if (session && (pathname === '/' || pathname === '/login')) {
       navigate('/portal', { replace: true });
-    } else if (pathname === '/officer/login' && session?.role === 'officer') {
-      navigate('/officer', { replace: true });
-    } else if (
-      !['/', '/login', '/portal', '/officer/login', '/officer'].includes(pathname)
-    ) {
+    } else if (!session && pathname !== '/') {
       navigate('/', { replace: true });
+    } else if (session && pathname !== '/portal') {
+      navigate('/portal', { replace: true });
     }
   }, [pathname, session, navigate]);
 
@@ -700,13 +690,6 @@ export default function App() {
     }
   }, [appendTranscript, runTool, verifiedPhone]);
 
-  const handleUpdateAppointmentStatus = useCallback(async (id, status) => {
-    const res = await patchAppointmentStatus(id, status, stateRef.current);
-    if (res.state) {
-      setDashboardState((prev) => mergeServerState(prev, res.state));
-    }
-  }, []);
-
   const handleUpdateGrievanceStatus = useCallback(async (id, status) => {
     const res = await patchGrievanceStatus(id, status, stateRef.current);
     if (res.state) {
@@ -899,20 +882,10 @@ export default function App() {
 
   const handleVerifiedCitizenLogin = useCallback(
     (nextSession) => {
-      const saved = saveSession({ ...nextSession, role: 'citizen' });
+      const saved = saveSession(nextSession);
       setSession(saved);
       refreshState();
       navigate('/portal', { replace: true });
-    },
-    [refreshState, navigate]
-  );
-
-  const handleVerifiedOfficerLogin = useCallback(
-    (nextSession) => {
-      const saved = saveSession({ ...nextSession, role: 'officer' });
-      setSession(saved);
-      refreshState();
-      navigate('/officer', { replace: true });
     },
     [refreshState, navigate]
   );
@@ -921,6 +894,7 @@ export default function App() {
     simAbortRef.current = true;
     setIsSimulating(false);
     setAssistantOpen(false);
+    setFormDrawerOpen(false);
     if (isLiveConnected) {
       try {
         await conversation.endSession();
@@ -934,75 +908,9 @@ export default function App() {
     navigate('/', { replace: true });
   }, [conversation, isLiveConnected, navigate]);
 
-  // 1. Landing / Role Selection Screen (/)
-  if (pathname === '/') {
-    return (
-      <RoleSelectionScreen
-        onSelectCitizen={() =>
-          navigate(session?.role === 'citizen' ? '/portal' : '/login')
-        }
-        onSelectOfficer={() =>
-          navigate(session?.role === 'officer' ? '/officer' : '/officer/login')
-        }
-      />
-    );
-  }
-
-  // 2. Citizen Portal Login (/login)
-  if (pathname === '/login') {
-    return (
-      <LoginGate
-        onVerified={handleVerifiedCitizenLogin}
-        onBack={() => navigate('/')}
-      />
-    );
-  }
-
-  // 3. Government Officer Portal Login (/officer/login)
-  if (pathname === '/officer/login') {
-    return (
-      <OfficerLoginGate
-        onVerified={handleVerifiedOfficerLogin}
-        onBack={() => navigate('/')}
-      />
-    );
-  }
-
-  // 4. Government Officer Dashboard (/officer — guarded for role === "officer")
-  if (pathname === '/officer') {
-    if (session?.role !== 'officer') {
-      return (
-        <OfficerLoginGate
-          onVerified={handleVerifiedOfficerLogin}
-          onBack={() => navigate('/')}
-        />
-      );
-    }
-    return (
-      <OfficerDashboard
-        session={session}
-        dashboardState={dashboardState}
-        syncStatus={syncStatus}
-        acknowledgedAlertIds={acknowledgedAlertIds}
-        onAcknowledgeAlert={(id) =>
-          setAcknowledgedAlertIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
-        }
-        onUpdateAppointmentStatus={handleUpdateAppointmentStatus}
-        onUpdateGrievanceStatus={handleUpdateGrievanceStatus}
-        onRefresh={refreshState}
-        onLogout={handleLogout}
-      />
-    );
-  }
-
-  // 5. Citizen Dashboard (/portal — guarded for role === "citizen")
-  if (session?.role !== 'citizen') {
-    return (
-      <LoginGate
-        onVerified={handleVerifiedCitizenLogin}
-        onBack={() => navigate('/')}
-      />
-    );
+  // No valid citizen session -> always show Citizen Login at /
+  if (!session) {
+    return <LoginGate onVerified={handleVerifiedCitizenLogin} />;
   }
 
   return (
