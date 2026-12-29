@@ -2,6 +2,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
 import triggerCallHandler from '../api/trigger-call.js';
+import exocallWebhookHandler from '../api/exocall-webhook.js';
 import { PROMPT_METADATA } from './prompts.js';
 import { consumeLoginOtp, sendLoginOtp } from './otp.js';
 import { sendSummaryMessage } from './whatsapp.js';
@@ -157,6 +158,12 @@ app.post('/api/auth/verify-otp', async (req, res) => {
  * Mirrors /api/trigger-call.js so both local Express dev and Vercel rewrites work cleanly.
  */
 app.post('/api/trigger-call', (req, res) => triggerCallHandler(req, res));
+
+/**
+ * POST /api/exocall-webhook
+ * Receives call.completed / call.analyzed webhooks from Exocall.
+ */
+app.post('/api/exocall-webhook', (req, res) => exocallWebhookHandler(req, res));
 
 /**
  * POST /api/citizen/send-summary
