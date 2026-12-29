@@ -44,6 +44,7 @@ import { RoleSelectionScreen } from './components/RoleSelectionScreen';
 import { OfficerLoginGate } from './components/OfficerLoginGate';
 import { OfficerDashboard } from './components/OfficerDashboard';
 import { SahayaDashboard } from './components/SahayaDashboard';
+import { LiveApplicationFormDrawer } from './components/LiveApplicationFormDrawer';
 import {
   clearSavedSession,
   loadSavedSession,
@@ -185,6 +186,20 @@ export default function App() {
   const [statusNote, setStatusNote] = useState('');
   const [transcript, setTranscript] = useState([]);
   const [bookingConfirmation, setBookingConfirmation] = useState(null);
+  const [formDrawerOpen, setFormDrawerOpen] = useState(false);
+  const [applicationForm, setApplicationForm] = useState({
+    scheme_name: '',
+    full_name: '',
+    age: '',
+    gender: '',
+    phone: '',
+    village_or_ward: '',
+    district: '',
+    annual_income: '',
+    ration_card_type: '',
+    bank_account_last4: '',
+  });
+  const [highlightedFields, setHighlightedFields] = useState([]);
   const simAbortRef = useRef(false);
 
   const appendTranscript = useCallback((entry) => {
@@ -266,6 +281,75 @@ export default function App() {
           focusView: 'schemes',
         });
         return JSON.stringify(res.ok ? res.result : { error: res.error });
+      },
+      fill_scheme_application_form: async (args = {}) => {
+        const allowedKeys = [
+          'scheme_name',
+          'full_name',
+          'age',
+          'gender',
+          'phone',
+          'village_or_ward',
+          'district',
+          'annual_income',
+          'ration_card_type',
+          'bank_account_last4',
+        ];
+        const updates = {};
+        const updatedKeys = [];
+        for (const key of allowedKeys) {
+          const val = args[key];
+          if (val !== undefined && val !== null && String(val).trim() !== '') {
+            // Safety guard: never store more than 4 trailing digits for bank_account_last4
+            updates[key] =
+              key === 'bank_account_last4' && /\d{5,}/.test(String(val))
+                ? `Ending in ${String(val).replace(/\D/g, '').slice(-4)}`
+                : String(val).trim();
+            updatedKeys.push(key);
+          }
+        }
+
+        if (updatedKeys.length > 0) {
+          setApplicationForm((prev) => ({ ...prev, ...updates }));
+          setHighlightedFields(updatedKeys);
+          setFormDrawerOpen(true);
+          setTimeout(() => {
+            setHighlightedFields((cur) =>
+              cur.filter((k) => !updatedKeys.includes(k))
+            );
+          }, 2200);
+        } else {
+          setFormDrawerOpen(true);
+        }
+
+        appendTranscript({ role: 'tool', tool: 'fill_scheme_application_form' });
+        setDashboardState((prev) => ({
+          ...prev,
+          activity: [
+            {
+              id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              agent: 'Eligibility Agent',
+              toolName: 'fill_scheme_application_form',
+              tool: 'fill_scheme_application_form',
+              status: 'success',
+              source: 'live',
+              timestamp: new Date().toISOString(),
+              durationMs: 2,
+              args: updates,
+              result: {
+                updated_fields: updatedKeys,
+                summary: updatedKeys.length
+                  ? `Updated on-screen form: ${updatedKeys.join(', ')}.`
+                  : 'Opened live application form.',
+              },
+            },
+            ...prev.activity,
+          ],
+        }));
+
+        return updatedKeys.length
+          ? `Updated form fields: ${updatedKeys.join(', ')}. Continue asking for the next missing detail.`
+          : 'Application form opened on screen.';
       },
       draft_rejection_grievance: async (args) => {
         const res = await runTool('draft_rejection_grievance', args || {}, 'live', {
@@ -968,7 +1052,46 @@ export default function App() {
         onDemoQuickTool={handleDemoQuickTool}
       />
 
-      {/* Compact floating launcher pill when drawer is closed */}
+      {/* Live Voice-Filled Scheme Application Form Drawer */}
+      <LiveApplicationFormDrawer
+        open={formDrawerOpen}
+        formData={applicationForm}
+        highlightedFields={highlightedFields}
+        onChangeField={(key, val) =>
+          setApplicationForm((prev) => ({ ...prev, [key]: val }))
+        }
+        onConfirmAndBook={async (payload) => {
+          const res = await confirmSlotBookingWhatsApp(payload);
+          if (res.ok) {
+            if (res.state) {
+              setDashboardState((prev) => mergeServerState(prev, res.state));
+            }
+            setBookingConfirmation({
+              booking_id: res.booking_id,
+              sent_to: res.sent_to,
+              whatsapp_sent: Boolean(res.whatsapp_sent),
+              scheme_name: payload.scheme_name,
+              center_name: payload.center_name,
+              slot_date: payload.slot_date,
+              slot_time: payload.slot_time,
+              timestamp: Date.now(),
+            });
+            setFormDrawerOpen(false);
+          }
+        }}
+        onClose={() => setFormDrawerOpen(false)}
+      />
+
+      {/* Compact floating launcher pills when drawers are closed */}
+      {!formDrawerOpen && (
+        <button
+          type="button"
+          onClick={() => setFormDrawerOpen(true)}
+          className="fixed bottom-5 left-5 z-30 inline-flex h-10 items-center gap-2 rounded-full border border-[#BFDBFE] bg-white px-4 text-xs font-semibold text-[#0B3B8C] shadow-md hover:bg-[#EFF6FF] transition"
+        >
+          <span>Live Application Form</span>
+        </button>
+      )}
       {!assistantOpen && (
         <button
           type="button"

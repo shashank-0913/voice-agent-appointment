@@ -7,6 +7,7 @@ export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '')
 
 export const TOOL_NAMES = [
   'check_scheme_eligibility',
+  'fill_scheme_application_form',
   'draft_rejection_grievance',
   'check_available_slots',
   'book_office_slot',
@@ -16,6 +17,7 @@ export const TOOL_NAMES = [
 
 export const TOOL_LABELS = {
   check_scheme_eligibility: 'Scheme Eligibility',
+  fill_scheme_application_form: 'Fill Application Form',
   draft_rejection_grievance: 'Rejection Grievance',
   check_available_slots: 'Office Slots',
   book_office_slot: 'Book Office Slot',
@@ -27,6 +29,7 @@ export const TOOL_LABELS = {
 
 export const TOOL_AGENT_MAP = {
   check_scheme_eligibility: 'Eligibility Agent',
+  fill_scheme_application_form: 'Eligibility Agent',
   draft_rejection_grievance: 'Grievance Agent',
   check_available_slots: 'Scheduler Agent',
   book_office_slot: 'Scheduler Agent',
