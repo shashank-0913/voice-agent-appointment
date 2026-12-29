@@ -1,5 +1,6 @@
 import React from 'react';
-import { CalendarPlus, CheckCircle2, ClipboardList, FileText, X } from 'lucide-react';
+import { CalendarPlus, CheckCircle2, ClipboardList, FileText, Volume2, X } from 'lucide-react';
+import { speakTelugu } from '../lib/speech';
 
 export function SahayaDocumentsModal({
   scheme,
@@ -83,6 +84,18 @@ export function SahayaDocumentsModal({
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-3.5">
+          <button
+            type="button"
+            onClick={() =>
+              speakTelugu(
+                `${title}. ${description} Documents needed: ${(scheme.requiredDocs || []).join(', ')}.`
+              )
+            }
+            className="mr-auto inline-flex items-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-semibold text-[#0B3B8C] hover:bg-[#EFF6FF] transition"
+          >
+            <Volume2 className="h-3.5 w-3.5" />
+            Listen
+          </button>
           <button
             type="button"
             onClick={onClose}

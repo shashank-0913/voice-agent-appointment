@@ -23,12 +23,14 @@ import {
   Sprout,
   User,
   Users,
+  Volume2,
   WalletCards,
 } from 'lucide-react';
 import { ScamAlertBanner } from './ScamAlertBanner';
 import { SahayaDocumentsModal } from './SahayaDocumentsModal';
 import { TalkToOfficerModal } from './TalkToOfficerModal';
 import { SAHAYA_SCHEMES, SAHAYA_TEXT, SCHEME_CATEGORIES } from '../lib/sahayaCopy';
+import { speakTelugu } from '../lib/speech';
 
 const FONT_SCALES = [
   { id: 'normal', label: 'A±', className: 'text-[100%]' },
@@ -572,7 +574,7 @@ export function SahayaDashboard({
           </div>
 
           {/* Centered White Voice Prompt Pill */}
-          <div className="mt-3.5 flex justify-center">
+          <div className="mt-3.5 flex justify-center items-center gap-2">
             <button
               type="button"
               onClick={onToggleVoice}
@@ -582,6 +584,15 @@ export function SahayaDashboard({
               <span className="text-sm sm:text-[15px] font-semibold text-[#1E293B] truncate">
                 {livePromptText}
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => speakTelugu(livePromptText)}
+              title="Read prompt aloud"
+              aria-label="Read prompt aloud"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#BFDBFE] bg-white/95 text-[#1D4ED8] shadow-[0_4px_16px_-6px_rgba(11,59,140,0.18)] hover:bg-[#EFF6FF] transition"
+            >
+              <Volume2 className="h-5 w-5" />
             </button>
           </div>
         </div>

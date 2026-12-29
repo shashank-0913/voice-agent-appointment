@@ -47,6 +47,7 @@ import {
   loadSavedSession,
   saveSession,
 } from './lib/identity';
+import { createSpeechRecognizer, speakTelugu, stopSpeaking } from './lib/speech';
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -205,6 +206,7 @@ export default function App() {
   // Load latest ExoCall call.analyzed transcript & listen live via Supabase Realtime
   const isCallActiveRef = useRef(false);
   const isSimulatingRef = useRef(false);
+  const recognitionRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -629,7 +631,7 @@ export default function App() {
       }
     }
 
-    // Graceful Demo Fallback
+    // Graceful Demo Fallback + browser SpeechRecognition listener
     setDemoCallActive(true);
     setIsConnecting(false);
     setMicMuted(false);
@@ -638,10 +640,34 @@ export default function App() {
       signedRes.message ||
         "Demo Mode active — test all Your'sమిత్ర tools without spending credits."
     );
+    const demoGreeting =
+      "Namaskaram! Nenu Your'sమిత్ర. Meeku schemes eligibility, slot booking, grievance draft, ledha scam help kavala?";
     appendTranscript({
       role: 'agent',
-      text: "Namaskaram! Nenu Your'sమిత్ర. Meeku schemes eligibility, slot booking, grievance draft, ledha scam help kavala?",
+      text: demoGreeting,
     });
+    speakTelugu(demoGreeting);
+
+    // Start local SpeechRecognition loop (auto-restarts while call is active)
+    if (!recognitionRef.current) {
+      const recognizer = createSpeechRecognizer({
+        lang: 'te-IN',
+        isCallActiveRef,
+        onResult: (spokenText) => {
+          appendTranscript({ role: 'user', text: spokenText });
+        },
+      });
+      if (recognizer) {
+        recognitionRef.current = recognizer;
+        isCallActiveRef.current = true;
+        try {
+          recognizer.start();
+        } catch {
+          // Ignore start errors when mic permission denied
+        }
+      }
+    }
+
     setTimeout(() => {
       setOverrideOrbState((cur) => (cur === 'speaking' ? 'listening' : cur));
     }, 1000);
@@ -649,9 +675,20 @@ export default function App() {
 
   const handleEndCall = useCallback(async () => {
     simAbortRef.current = true;
+    isCallActiveRef.current = false;
     setIsSimulating(false);
     setOverrideOrbState(null);
     setMicMuted(false);
+    stopSpeaking();
+
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // Ignore stop errors
+      }
+      recognitionRef.current = null;
+    }
 
     if (isLiveConnected) {
       try {
