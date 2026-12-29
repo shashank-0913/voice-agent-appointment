@@ -342,6 +342,21 @@ export async function getStateSnapshot() {
     const citizenMap = new Map(citizens.map((c) => [c.id, c]));
     const householdMap = new Map(households.map((h) => [h.id, h]));
 
+    // Optional ExoCall call_logs table (non-fatal if not yet created)
+    let callLogs = [];
+    try {
+      const { data: logsData, error: logsErr } = await supabase
+        .from('call_logs')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(25);
+      if (!logsErr && Array.isArray(logsData)) {
+        callLogs = logsData;
+      }
+    } catch {
+      callLogs = [];
+    }
+
     return {
       scam_alerts: (scamRes.data || []).map((r) => ({ ...r, prototype: true })),
       eligibility_checks: (eligRes.data || []).map((r) =>
@@ -351,6 +366,7 @@ export async function getStateSnapshot() {
       households,
       grievances: (grvRes.data || []).map((r) => ({ ...r, prototype: true })),
       office_appointments: (apptRes.data || []).map((r) => ({ ...r, prototype: true })),
+      call_logs: callLogs,
       activity: [...store.activity],
       storage: 'supabase',
       platform: PLATFORM_PROFILE,

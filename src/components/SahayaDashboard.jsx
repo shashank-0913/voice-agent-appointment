@@ -813,6 +813,102 @@ export function SahayaDashboard({
             </button>
           </div>
         </section>
+
+        {/* RECENT CALL OUTCOMES TABLE (ExoCall call_logs) */}
+        <section className="rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5">
+            <div className="flex items-center gap-2">
+              <Phone className="h-4 w-4 text-[#0E4194]" />
+              <h2 className="text-sm font-bold text-[#0F172A]">
+                Recent Call Outcomes
+              </h2>
+              <span className="rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 text-[10.5px] font-semibold text-[#1D4ED8]">
+                {(dashboardState.call_logs || []).length}
+              </span>
+            </div>
+            <span className="text-[11px] font-medium text-[#64748B]">
+              Synced from ExoCall webhooks
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[#E2E8F0] bg-white text-[#475569] text-xs font-semibold">
+                  <th className="p-3.5">Phone</th>
+                  <th className="p-3.5">Scheme</th>
+                  <th className="p-3.5">Status</th>
+                  <th className="p-3.5">Next Steps / Rejection Reason</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(dashboardState.call_logs || []).length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="p-8 text-center text-xs text-[#64748B]"
+                    >
+                      No completed call outcomes yet. When an ExoCall webhook arrives, the
+                      scheme status, rejection reason, and next steps will appear here live.
+                    </td>
+                  </tr>
+                ) : (
+                  (dashboardState.call_logs || []).map((log) => (
+                    <tr
+                      key={log.id}
+                      className="border-b border-[#F1F5F9] last:border-b-0 align-top hover:bg-[#F8FAFC]/60 transition"
+                    >
+                      <td className="p-3.5 font-mono text-xs text-[#0F172A] whitespace-nowrap">
+                        {log.phone || '—'}
+                      </td>
+                      <td className="p-3.5 text-xs font-semibold text-[#0F172A] whitespace-nowrap">
+                        {log.scheme_name || 'General Welfare'}
+                      </td>
+                      <td className="p-3.5 whitespace-nowrap">
+                        {log.scheme_status === 'ACCEPTED' && (
+                          <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                            Accepted
+                          </span>
+                        )}
+                        {log.scheme_status === 'REJECTED' && (
+                          <span className="inline-flex rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold text-red-700">
+                            Rejected
+                          </span>
+                        )}
+                        {log.scheme_status !== 'ACCEPTED' &&
+                          log.scheme_status !== 'REJECTED' && (
+                            <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                              {log.scheme_status || 'Needs Review'}
+                            </span>
+                          )}
+                      </td>
+                      <td className="p-3.5 text-xs text-[#334155] max-w-md whitespace-pre-line leading-relaxed">
+                        {log.scheme_status === 'REJECTED' ? (
+                          <>
+                            <p className="font-semibold text-red-700">
+                              Why rejected:{' '}
+                              {log.rejection_reason || 'Eligibility criteria not met.'}
+                            </p>
+                            <p className="mt-1 text-[#475569]">
+                              Next step:{' '}
+                              {log.next_steps ||
+                                'Visit your Ward/Village Sachivalayam for guidance.'}
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-emerald-800">
+                            {log.next_steps ||
+                              'Visit your Ward/Village Sachivalayam for final verification.'}
+                          </p>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </main>
 
       {/* Documents Needed Modal */}

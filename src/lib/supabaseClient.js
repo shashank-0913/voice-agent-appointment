@@ -52,6 +52,7 @@ const REALTIME_TABLES = [
   'eligibility_checks',
   'grievances',
   'office_appointments',
+  'call_logs',
 ];
 
 /**

@@ -74,6 +74,7 @@ const EMPTY_STATE = {
   households: [],
   grievances: [],
   office_appointments: [],
+  call_logs: [],
   activity: [],
 };
 
@@ -86,6 +87,7 @@ function mergeServerState(prev, incoming) {
     households: incoming.households || [],
     grievances: incoming.grievances || [],
     office_appointments: incoming.office_appointments || [],
+    call_logs: incoming.call_logs || [],
     activity:
       Array.isArray(incoming.activity) && incoming.activity.length > 0
         ? incoming.activity
