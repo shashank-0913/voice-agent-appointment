@@ -82,12 +82,20 @@ function deriveApplicationDetails(
   scheme_status = 'NEEDS_REVIEW'
 ) {
   const text = `${summary} ${transcript}`.toLowerCase();
-  const wantsToApply =
-    text.includes('apply') ||
-    text.includes('register') ||
-    text.includes('enroll') ||
-    text.includes('దరఖాస్తు') ||
-    text.includes('అప్లై');
+  const wantsToApply = [
+    'apply',
+    'register',
+    'enroll',
+    'submit',
+    'requested',
+    'interested',
+    'wanted to apply',
+    'దరఖాస్తు',
+    'అప్లై',
+    'చేసుకోవాలి',
+    'కావాలి',
+    'సహాయం',
+  ].some((keyword) => text.includes(keyword));
 
   if (wantsToApply && scheme_status === 'ACCEPTED') {
     const code = Math.floor(1000 + Math.random() * 9000);
