@@ -862,7 +862,12 @@ export function SahayaDashboard({
                         {log.phone || '—'}
                       </td>
                       <td className="p-3.5 text-xs font-semibold text-[#0F172A] whitespace-nowrap">
-                        {log.scheme_name || 'General Welfare'}
+                        <div>{log.scheme_name || 'General Welfare'}</div>
+                        {log.application_status === 'APPLIED' && (
+                          <p className="mt-1 text-xs font-semibold text-blue-700 font-mono">
+                            ✅ Applied — ID: {log.application_id}
+                          </p>
+                        )}
                       </td>
                       <td className="p-3.5 whitespace-nowrap">
                         {log.scheme_status === 'ACCEPTED' && (

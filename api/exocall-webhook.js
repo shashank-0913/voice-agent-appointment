@@ -76,6 +76,35 @@ function deriveSchemeOutcome(summary = '', payload = {}) {
   return { scheme_name, scheme_status, next_steps, rejection_reason };
 }
 
+function deriveApplicationDetails(
+  summary = '',
+  transcript = '',
+  scheme_status = 'NEEDS_REVIEW'
+) {
+  const text = `${summary} ${transcript}`.toLowerCase();
+  const wantsToApply =
+    text.includes('apply') ||
+    text.includes('register') ||
+    text.includes('enroll') ||
+    text.includes('దరఖాస్తు') ||
+    text.includes('అప్లై');
+
+  if (wantsToApply && scheme_status === 'ACCEPTED') {
+    const code = Math.floor(1000 + Math.random() * 9000);
+    return {
+      application_requested: true,
+      application_id: `YM-${new Date().getFullYear()}-${code}`,
+      application_status: 'APPLIED',
+    };
+  }
+
+  return {
+    application_requested: wantsToApply,
+    application_id: null,
+    application_status: scheme_status === 'REJECTED' ? 'INELIGIBLE' : 'NOT_APPLIED',
+  };
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -126,6 +155,9 @@ export default async function handler(req, res) {
     const { scheme_name, scheme_status, next_steps, rejection_reason } =
       deriveSchemeOutcome(summary || '', body);
 
+    const { application_requested, application_id, application_status } =
+      deriveApplicationDetails(summary || '', transcript || '', scheme_status);
+
     const enrichedRow = {
       event,
       phone,
@@ -135,15 +167,18 @@ export default async function handler(req, res) {
       scheme_status,
       next_steps,
       rejection_reason,
+      application_requested,
+      application_id,
+      application_status,
       payload: body, // Stores full ExoCall JSON: Key Insight, Language, Label, Call ID, etc.
     };
 
     let { error } = await supabase.from('call_logs').insert([enrichedRow]);
 
-    // Graceful fallback if the 4 outcome columns haven't been added to call_logs yet
+    // Graceful fallback if optional application/outcome columns haven't been added yet
     if (error && /column .* does not exist/i.test(error.message)) {
       console.warn(
-        '[EXOCALL][webhook] Retrying insert without outcome columns:',
+        '[EXOCALL][webhook] Retrying insert without missing columns:',
         error.message
       );
       ({ error } = await supabase.from('call_logs').insert([
@@ -152,9 +187,24 @@ export default async function handler(req, res) {
           phone,
           transcript,
           summary,
+          scheme_name,
+          scheme_status,
+          next_steps,
+          rejection_reason,
           payload: body,
         },
       ]));
+      if (error && /column .* does not exist/i.test(error.message)) {
+        ({ error } = await supabase.from('call_logs').insert([
+          {
+            event,
+            phone,
+            transcript,
+            summary,
+            payload: body,
+          },
+        ]));
+      }
     }
 
     if (error) {
@@ -168,6 +218,9 @@ export default async function handler(req, res) {
       scheme_status,
       next_steps,
       rejection_reason,
+      application_requested,
+      application_id,
+      application_status,
     });
   } catch (err) {
     console.error('[EXOCALL][webhook] Crash:', err);
