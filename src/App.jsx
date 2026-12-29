@@ -23,6 +23,7 @@ import {
   fetchServerState,
   fetchSignedUrl,
   invokeAgentTool,
+  patchAppointmentStatus,
   patchGrievanceStatus,
   resetAllState,
 } from './lib/api';
@@ -37,6 +38,9 @@ import { ScamAlertBanner } from './components/ScamAlertBanner';
 import { SchemeDetailModal } from './components/SchemeDetailModal';
 import { VoiceAssistantDrawer } from './components/VoiceAssistantDrawer';
 import { LoginGate } from './components/LoginGate';
+import { RoleSelectionScreen } from './components/RoleSelectionScreen';
+import { OfficerLoginGate } from './components/OfficerLoginGate';
+import { OfficerDashboard } from './components/OfficerDashboard';
 import {
   clearSavedSession,
   loadSavedSession,
@@ -96,8 +100,52 @@ const CATEGORY_MAP = {
   THALLIKI_VANDANAM: 'education',
 };
 
+function normalizePathname(raw) {
+  const path = String(raw || '/').replace(/\/+$/, '');
+  return path || '/';
+}
+
 export default function App() {
   const [session, setSession] = useState(() => loadSavedSession());
+  const [pathname, setPathname] = useState(() =>
+    typeof window !== 'undefined' ? normalizePathname(window.location.pathname) : '/'
+  );
+
+  const navigate = useCallback((to, { replace = false } = {}) => {
+    const target = normalizePathname(to);
+    if (typeof window !== 'undefined') {
+      if (replace) {
+        window.history.replaceState({}, '', target);
+      } else if (window.location.pathname !== target) {
+        window.history.pushState({}, '', target);
+      }
+    }
+    setPathname(target);
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => setPathname(normalizePathname(window.location.pathname));
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Role-based route guards
+  useEffect(() => {
+    if (pathname === '/portal' && session?.role !== 'citizen') {
+      navigate('/login', { replace: true });
+    } else if (pathname === '/officer' && session?.role !== 'officer') {
+      navigate('/officer/login', { replace: true });
+    } else if (pathname === '/login' && session?.role === 'citizen') {
+      navigate('/portal', { replace: true });
+    } else if (pathname === '/officer/login' && session?.role === 'officer') {
+      navigate('/officer', { replace: true });
+    } else if (
+      !['/', '/login', '/portal', '/officer/login', '/officer'].includes(pathname)
+    ) {
+      navigate('/', { replace: true });
+    }
+  }, [pathname, session, navigate]);
+
   const verifiedPhone = session?.phone || '9390836669';
 
   const [language, setLanguage] = useState('en');
@@ -520,6 +568,13 @@ export default function App() {
     }
   }, [appendTranscript, runTool, verifiedPhone]);
 
+  const handleUpdateAppointmentStatus = useCallback(async (id, status) => {
+    const res = await patchAppointmentStatus(id, status, stateRef.current);
+    if (res.state) {
+      setDashboardState((prev) => mergeServerState(prev, res.state));
+    }
+  }, []);
+
   const handleUpdateGrievanceStatus = useCallback(async (id, status) => {
     const res = await patchGrievanceStatus(id, status, stateRef.current);
     if (res.state) {
@@ -710,11 +765,25 @@ export default function App() {
     dashboardState.activity.length > 0 ||
     transcript.length > 0;
 
-  const handleVerifiedLogin = useCallback((nextSession) => {
-    const saved = saveSession(nextSession);
-    setSession(saved);
-    refreshState();
-  }, [refreshState]);
+  const handleVerifiedCitizenLogin = useCallback(
+    (nextSession) => {
+      const saved = saveSession({ ...nextSession, role: 'citizen' });
+      setSession(saved);
+      refreshState();
+      navigate('/portal', { replace: true });
+    },
+    [refreshState, navigate]
+  );
+
+  const handleVerifiedOfficerLogin = useCallback(
+    (nextSession) => {
+      const saved = saveSession({ ...nextSession, role: 'officer' });
+      setSession(saved);
+      refreshState();
+      navigate('/officer', { replace: true });
+    },
+    [refreshState, navigate]
+  );
 
   const handleLogout = useCallback(async () => {
     simAbortRef.current = true;
@@ -730,10 +799,78 @@ export default function App() {
     setDemoCallActive(false);
     clearSavedSession();
     setSession(null);
-  }, [conversation, isLiveConnected]);
+    navigate('/', { replace: true });
+  }, [conversation, isLiveConnected, navigate]);
 
-  if (!session) {
-    return <LoginGate onVerified={handleVerifiedLogin} />;
+  // 1. Landing / Role Selection Screen (/)
+  if (pathname === '/') {
+    return (
+      <RoleSelectionScreen
+        onSelectCitizen={() =>
+          navigate(session?.role === 'citizen' ? '/portal' : '/login')
+        }
+        onSelectOfficer={() =>
+          navigate(session?.role === 'officer' ? '/officer' : '/officer/login')
+        }
+      />
+    );
+  }
+
+  // 2. Citizen Portal Login (/login)
+  if (pathname === '/login') {
+    return (
+      <LoginGate
+        onVerified={handleVerifiedCitizenLogin}
+        onBack={() => navigate('/')}
+      />
+    );
+  }
+
+  // 3. Government Officer Portal Login (/officer/login)
+  if (pathname === '/officer/login') {
+    return (
+      <OfficerLoginGate
+        onVerified={handleVerifiedOfficerLogin}
+        onBack={() => navigate('/')}
+      />
+    );
+  }
+
+  // 4. Government Officer Dashboard (/officer — guarded for role === "officer")
+  if (pathname === '/officer') {
+    if (session?.role !== 'officer') {
+      return (
+        <OfficerLoginGate
+          onVerified={handleVerifiedOfficerLogin}
+          onBack={() => navigate('/')}
+        />
+      );
+    }
+    return (
+      <OfficerDashboard
+        session={session}
+        dashboardState={dashboardState}
+        syncStatus={syncStatus}
+        acknowledgedAlertIds={acknowledgedAlertIds}
+        onAcknowledgeAlert={(id) =>
+          setAcknowledgedAlertIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
+        }
+        onUpdateAppointmentStatus={handleUpdateAppointmentStatus}
+        onUpdateGrievanceStatus={handleUpdateGrievanceStatus}
+        onRefresh={refreshState}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  // 5. Citizen Dashboard (/portal — guarded for role === "citizen")
+  if (session?.role !== 'citizen') {
+    return (
+      <LoginGate
+        onVerified={handleVerifiedCitizenLogin}
+        onBack={() => navigate('/')}
+      />
+    );
   }
 
   return (

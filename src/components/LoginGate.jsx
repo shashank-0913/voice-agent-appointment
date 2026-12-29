@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Mail,
@@ -16,7 +17,7 @@ import {
 } from '../lib/identity';
 import { sendCitizenOtp, verifyCitizenOtp } from '../lib/api';
 
-export function LoginGate({ onVerified }) {
+export function LoginGate({ onVerified, onBack }) {
   const [step, setStep] = useState(1);
   const [channel, setChannel] = useState('phone'); // 'phone' | 'email'
   const [mobile, setMobile] = useState('');
@@ -192,6 +193,16 @@ export function LoginGate({ onVerified }) {
   return (
     <div className="min-h-screen bg-[#F9FAFB] text-[#111827] flex flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-[440px]">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-[#6B7280] hover:text-[#1E3A5F] transition"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Portal Selection
+          </button>
+        )}
         {/* Brand lockup above card */}
         <div className="mb-6 flex flex-col items-center text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#1E3A5F] to-[#334155] text-white shadow-sm ring-4 ring-[#EFF6FF]">

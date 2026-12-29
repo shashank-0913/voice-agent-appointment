@@ -377,6 +377,75 @@ export async function getStateSnapshot() {
   }
 }
 
+export async function updateAppointmentStatus(identifier, status) {
+  const allowed = ['Pending', 'Verified', 'Completed'];
+  const nextStatus = allowed.includes(status) ? status : 'Pending';
+  const normalizedId = String(identifier || '').trim();
+  const isBookingCode = /^SHY-/i.test(normalizedId);
+
+  if (supabase) {
+    const query = supabase
+      .from('office_appointments')
+      .update({ status: nextStatus });
+
+    const { data, error } = await (isBookingCode
+      ? query.eq('booking_id', normalizedId.toUpperCase())
+      : query.eq('id', normalizedId)
+    )
+      .select()
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!data) return null;
+
+    recordActivity({
+      id: makeId('act'),
+      agent: 'Scheduler Agent',
+      toolName: 'update_appointment_status',
+      tool: 'update_appointment_status',
+      status: 'success',
+      source: 'officer-portal',
+      timestamp: new Date().toISOString(),
+      durationMs: 0,
+      args: { id: normalizedId, status: nextStatus },
+      result: {
+        booking_id: data.booking_id,
+        status: nextStatus,
+        summary: `Token ${data.booking_id} marked "${nextStatus}".`,
+      },
+    });
+
+    return { ...data, prototype: true };
+  }
+
+  const found = store.office_appointments.find(
+    (a) =>
+      a.id === normalizedId ||
+      String(a.booking_id || '').toUpperCase() === normalizedId.toUpperCase()
+  );
+  if (!found) return null;
+  found.status = nextStatus;
+
+  recordActivity({
+    id: makeId('act'),
+    agent: 'Scheduler Agent',
+    toolName: 'update_appointment_status',
+    tool: 'update_appointment_status',
+    status: 'success',
+    source: 'officer-portal',
+    timestamp: new Date().toISOString(),
+    durationMs: 0,
+    args: { id: normalizedId, status: nextStatus },
+    result: {
+      booking_id: found.booking_id,
+      status: nextStatus,
+      summary: `Token ${found.booking_id} marked "${nextStatus}".`,
+    },
+  });
+
+  return found;
+}
+
 export async function updateGrievanceStatus(id, status) {
   const allowed = ['Pending Officer Review', 'Under Review', 'Approved', 'Needs Info'];
   const nextStatus = allowed.includes(status) ? status : 'Under Review';
