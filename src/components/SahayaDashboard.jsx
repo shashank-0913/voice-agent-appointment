@@ -840,13 +840,16 @@ export function SahayaDashboard({
                   <th className="p-3.5">Scheme</th>
                   <th className="p-3.5">Status</th>
                   <th className="p-3.5">Next Steps / Rejection Reason</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600">
+                    Submitted Form
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {(dashboardState.call_logs || []).length === 0 ? (
                   <tr>
                     <td
-                      colSpan={4}
+                      colSpan={5}
                       className="p-8 text-center text-xs text-[#64748B]"
                     >
                       No completed call outcomes yet. When an ExoCall webhook arrives, the
@@ -865,18 +868,9 @@ export function SahayaDashboard({
                       <td className="p-3.5 text-xs font-semibold text-[#0F172A] whitespace-nowrap">
                         <div>{log.scheme_name || 'General Welfare'}</div>
                         {log.application_status?.toUpperCase() === 'APPLIED' && (
-                          <div className="mt-1 space-y-1">
-                            <p className="text-xs font-semibold text-blue-700 font-mono">
-                              ✅ Applied — ID: {log.application_id}
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedApplication(log)}
-                              className="text-xs font-medium text-blue-600 underline hover:text-blue-800"
-                            >
-                              View Submitted Form
-                            </button>
-                          </div>
+                          <p className="mt-1 text-xs font-semibold text-blue-700 font-mono">
+                            ✅ Applied — ID: {log.application_id}
+                          </p>
                         )}
                       </td>
                       <td className="p-3.5 whitespace-nowrap">
@@ -915,6 +909,32 @@ export function SahayaDashboard({
                             {log.next_steps ||
                               'Visit your Ward/Village Sachivalayam for final verification.'}
                           </p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-sm whitespace-nowrap">
+                        {log.application_status?.toUpperCase() === 'APPLIED' ? (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedApplication(log)}
+                            className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition"
+                          >
+                            View Form ({log.application_id})
+                          </button>
+                        ) : (
+                          <span className="text-xs text-gray-400">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-sm whitespace-nowrap">
+                        {log.application_status?.toUpperCase() === 'APPLIED' ? (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedApplication(log)}
+                            className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition"
+                          >
+                            View Form ({log.application_id})
+                          </button>
+                        ) : (
+                          <span className="text-xs text-gray-400">—</span>
                         )}
                       </td>
                     </tr>
