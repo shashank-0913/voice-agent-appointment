@@ -25,3 +25,7 @@ create table if not exists public.feedback (
   customer_name text,
   created_at timestamptz not null default now()
 );
+
+-- Enable Supabase Realtime for ExoCall live transcript & outcomes feed
+-- Run once in Supabase Dashboard -> SQL Editor:
+alter publication supabase_realtime add table public.call_logs;

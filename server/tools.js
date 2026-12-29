@@ -285,6 +285,24 @@ function enrichEligibilityRow(row, citizenMap, householdMap) {
   };
 }
 
+export async function getLatestAnalyzedTranscript() {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase
+      .from('call_logs')
+      .select('id, transcript, created_at, phone, scheme_name')
+      .eq('event', 'call.analyzed')
+      .not('transcript', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error || !data?.transcript) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 export async function getStateSnapshot() {
   if (!supabase) {
     const citizenMap = new Map(store.citizens.map((c) => [c.id, c]));

@@ -33,6 +33,7 @@ import { DEFAULT_SCHEMES, UI_COPY } from './lib/i18n';
 import {
   isRealtimeConfigured,
   subscribeToOfficerDashboard,
+  supabaseClient,
 } from './lib/supabaseClient';
 import { PortalHeader } from './components/PortalHeader';
 import { ScamAlertBanner } from './components/ScamAlertBanner';
@@ -199,6 +200,113 @@ export default function App() {
       ...prev,
       { id: makeTranscriptId(), timestamp: new Date().toISOString(), ...entry },
     ]);
+  }, []);
+
+  // Load latest ExoCall call.analyzed transcript & listen live via Supabase Realtime
+  const isCallActiveRef = useRef(false);
+  const isSimulatingRef = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    function applyTranscriptRecord(data) {
+      if (!data?.transcript || isCallActiveRef.current || isSimulatingRef.current) return;
+      try {
+        const parsed =
+          typeof data.transcript === 'string'
+            ? JSON.parse(data.transcript)
+            : data.transcript;
+
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const formatted = parsed
+            .map((msg, i) => ({
+              id: `exo_${data.id || 'latest'}_${i}`,
+              role:
+                msg.role === 'agent' || msg.role === 'assistant' ? 'agent' : 'user',
+              text: msg.text || msg.content || msg.message || '',
+              timestamp: msg.timestamp || data.created_at || new Date().toISOString(),
+            }))
+            .filter((m) => m.text);
+          if (formatted.length > 0 && !cancelled) {
+            setTranscript(formatted);
+          }
+        }
+      } catch (e) {
+        // Fallback if transcript is plain text rather than a JSON array
+        if (typeof data.transcript === 'string' && data.transcript.trim() && !cancelled) {
+          setTranscript([
+            {
+              id: `exo_${data.id || 'latest'}_0`,
+              role: 'agent',
+              text: data.transcript.trim(),
+              timestamp: data.created_at || new Date().toISOString(),
+            },
+          ]);
+        } else {
+          console.error('Failed to parse transcript:', e);
+        }
+      }
+    }
+
+    async function loadLatestTranscript() {
+      if (supabaseClient) {
+        try {
+          const { data, error } = await supabaseClient
+            .from('call_logs')
+            .select('id, transcript, created_at, phone, scheme_name')
+            .eq('event', 'call.analyzed')
+            .not('transcript', 'is', null)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (!error && data?.transcript) {
+            applyTranscriptRecord(data);
+            return;
+          }
+        } catch (err) {
+          console.warn('Supabase transcript load skipped:', err?.message || err);
+        }
+      }
+
+      // Graceful backend API fallback when browser anon key isn't configured
+      try {
+        const res = await fetch('/api/transcript/latest');
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json?.transcript) {
+          applyTranscriptRecord(json.transcript);
+        }
+      } catch {
+        // Ignore offline API errors
+      }
+    }
+
+    loadLatestTranscript();
+
+    if (!supabaseClient) return () => { cancelled = true; };
+
+    const channel = supabaseClient
+      .channel('live-transcript-feed')
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'call_logs',
+          filter: 'event=eq.call.analyzed',
+        },
+        () => loadLatestTranscript()
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      try {
+        supabaseClient.removeChannel(channel);
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
   }, []);
 
   const refreshState = useCallback(async () => {
@@ -450,6 +558,14 @@ export default function App() {
 
   const isLiveConnected = conversation.status === 'connected';
   const isCallActive = isLiveConnected || demoCallActive;
+
+  useEffect(() => {
+    isCallActiveRef.current = isCallActive;
+  }, [isCallActive]);
+
+  useEffect(() => {
+    isSimulatingRef.current = isSimulating;
+  }, [isSimulating]);
 
   const orbState = useMemo(() => {
     if (overrideOrbState) return overrideOrbState;

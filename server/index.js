@@ -9,6 +9,7 @@ import { sendSummaryMessage } from './whatsapp.js';
 import {
   SUPPORTED_TOOLS,
   confirmSlotBookingAndNotify,
+  getLatestAnalyzedTranscript,
   getStateSnapshot,
   isSupabaseConfigured,
   resetStore,
@@ -76,6 +77,15 @@ app.get('/api/health', (_req, res) => {
  */
 app.get('/api/prompts', (_req, res) => {
   res.json({ ok: true, ...PROMPT_METADATA });
+});
+
+/**
+ * GET /api/transcript/latest
+ * Returns the latest ExoCall call.analyzed transcript from Supabase call_logs.
+ */
+app.get('/api/transcript/latest', async (_req, res) => {
+  const data = await getLatestAnalyzedTranscript();
+  return res.json({ ok: true, transcript: data });
 });
 
 /**

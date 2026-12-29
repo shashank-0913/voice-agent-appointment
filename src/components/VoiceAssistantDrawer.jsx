@@ -296,24 +296,21 @@ export function VoiceAssistantDrawer({
                   );
                 }
 
-                const isAgent = msg.role === 'agent';
+                const isAgent = msg.role === 'agent' || msg.role === 'assistant';
                 return (
                   <div
                     key={msg.id}
-                    className={`flex flex-col ${isAgent ? 'items-start' : 'items-end'}`}
+                    className={`rounded-xl p-3 text-xs ${
+                      isAgent
+                        ? 'bg-gray-100 text-gray-800 mr-4'
+                        : 'bg-blue-600 text-white ml-4'
+                    }`}
                   >
-                    <span className="mb-1 text-[10px] text-[#9CA3AF]">
-                      {isAgent ? "Your'sమిత్ర" : 'Citizen'} · {formatTime(msg.timestamp)}
-                    </span>
-                    <div
-                      className={`max-w-[86%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
-                        isAgent
-                          ? 'bg-[#F3F4F6] text-[#111827] rounded-tl-sm'
-                          : 'bg-[#1E3A5F] text-white rounded-tr-sm'
-                      }`}
-                    >
-                      {msg.text}
-                    </div>
+                    <p className="mb-1 text-[10px] opacity-70">
+                      {isAgent ? "Your'sమిత్ర" : 'Caller'} ·{' '}
+                      {msg.time || formatTime(msg.timestamp)}
+                    </p>
+                    <p className="leading-relaxed">{msg.text}</p>
                   </div>
                 );
               })}
