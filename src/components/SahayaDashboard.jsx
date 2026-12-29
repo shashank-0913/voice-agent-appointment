@@ -1,13 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Accessibility,
-  AudioWaveform,
-  BookOpen,
   Check,
   CheckCircle2,
   FileText,
   Gift,
-  HeartHandshake,
   LogOut,
   MessageSquare,
   Mic,
@@ -15,8 +11,6 @@ import {
   Phone,
   Sparkles,
   User,
-  Users,
-  Wallet,
 } from 'lucide-react';
 import { ScamAlertBanner } from './ScamAlertBanner';
 import { SahayaDocumentsModal } from './SahayaDocumentsModal';
@@ -24,93 +18,226 @@ import { TalkToOfficerModal } from './TalkToOfficerModal';
 import { SAHAYA_SCHEMES, SAHAYA_TEXT, formatINR } from '../lib/sahayaCopy';
 
 const FONT_SCALES = [
-  { id: 'normal', label: 'A', className: 'text-[100%]' },
-  { id: 'large', label: 'A+', className: 'text-[108%]' },
-  { id: 'xl', label: 'A++', className: 'text-[116%]' },
+  { id: 'normal', label: 'A±', className: 'text-[100%]' },
+  { id: 'large', label: 'A+', className: 'text-[106%]' },
+  { id: 'xl', label: 'A++', className: 'text-[112%]' },
 ];
 
-function SchemeIllustration({ kind }) {
+/* Warm caring-hands + golden person brand mark matching the Sahaya reference */
+function SahayaLogoMark() {
+  return (
+    <svg viewBox="0 0 48 48" className="h-9 w-9 shrink-0" aria-hidden="true">
+      {/* Golden person */}
+      <circle cx="24" cy="12" r="5" fill="#F59E0B" />
+      <path
+        d="M16 26c0-5 3.5-8 8-8s8 3 8 8v3H16v-3z"
+        fill="#FBBF24"
+      />
+      {/* Deep royal-blue caring hands */}
+      <path
+        d="M8 22c0 8 4 15 13 18l2-5c-6-2-9-6-10-12l-5-1z"
+        fill="#0E4194"
+      />
+      <path
+        d="M40 22c0 8-4 15-13 18l-2-5c6-2 9-6 10-12l5-1z"
+        fill="#0E4194"
+      />
+      <path d="M12 31c3 5 7 8 12 9 5-1 9-4 12-9l-3 1c-2.5 3-5.5 4.5-9 5-3.5-.5-6.5-2-9-5l-3-1z" fill="#1D4ED8" />
+    </svg>
+  );
+}
+
+/* Official-style circular green & gold emblem badge */
+function GovernmentEmblem() {
+  return (
+    <svg viewBox="0 0 44 44" className="h-9 w-9 shrink-0" aria-hidden="true">
+      <circle cx="22" cy="22" r="20" fill="#ECFDF5" stroke="#15803D" strokeWidth="2" />
+      <circle cx="22" cy="22" r="16" fill="none" stroke="#15803D" strokeWidth="1" strokeDasharray="2 2" />
+      {/* Stylized Purna Ghatam vessel */}
+      <ellipse cx="22" cy="25" rx="6" ry="7" fill="#D97706" opacity="0.9" />
+      <rect x="19" y="15" width="6" height="4" rx="1" fill="#B45309" />
+      <path d="M16 15c2-3 4-4 6-4s4 1 6 4" stroke="#15803D" strokeWidth="1.8" fill="none" />
+      <circle cx="22" cy="11" r="2" fill="#15803D" />
+    </svg>
+  );
+}
+
+/* 3 playful amber spark rays */
+function SparkRays({ className = '' }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+      <path d="M5 12L10 6" stroke="#F59E0B" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M9 15L18 12" stroke="#FBBF24" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M9 19L16 20" stroke="#F59E0B" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/* Crisp blue vertical soundwave bars */
+function SoundwaveIcon({ active = false }) {
+  const heights = [6, 12, 18, 10, 16, 20, 12, 8];
+  return (
+    <svg viewBox="0 0 36 24" className="h-5 w-7 shrink-0" aria-hidden="true">
+      {heights.map((h, i) => (
+        <rect
+          key={i}
+          x={i * 4.4 + 1}
+          y={(24 - h) / 2}
+          width="2.6"
+          height={h}
+          rx="1.3"
+          fill={active ? '#059669' : '#2563EB'}
+          className={active ? 'animate-pulse' : ''}
+          style={active ? { animationDelay: `${i * 0.09}s` } : undefined}
+        />
+      ))}
+    </svg>
+  );
+}
+
+/* Warm illustrated scheme avatars matching the reference screenshot */
+function SchemeAvatar({ kind }) {
   if (kind === 'pension') {
+    // Smiling senior citizen grandfather with glasses & purple kurta
     return (
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-100 to-orange-100 text-amber-700 border border-amber-200/70">
-        <Users className="h-6 w-6" strokeWidth={1.8} />
-      </div>
+      <svg viewBox="0 0 64 64" className="h-14 w-14 shrink-0" aria-hidden="true">
+        <path d="M12 60c0-13 9-20 20-20s20 7 20 20" fill="#7C3AED" />
+        <path d="M26 40l6 9 6-9" fill="#FDE68A" />
+        <circle cx="32" cy="25" r="13" fill="#FCD9BD" />
+        <path d="M19 24c0-9 5-14 13-14s13 5 13 14c-3-4-8-6-13-6s-10 2-13 6z" fill="#CBD5E1" />
+        <circle cx="27" cy="26" r="3.2" fill="none" stroke="#334155" strokeWidth="1.4" />
+        <circle cx="37" cy="26" r="3.2" fill="none" stroke="#334155" strokeWidth="1.4" />
+        <line x1="30.2" y1="26" x2="33.8" y2="26" stroke="#334155" strokeWidth="1.4" />
+        <circle cx="27" cy="26" r="1" fill="#0F172A" />
+        <circle cx="37" cy="26" r="1" fill="#0F172A" />
+        <path d="M28 32c2 2 6 2 8 0" stroke="#9A3412" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+      </svg>
     );
   }
   if (kind === 'women') {
+    // Smiling Andhra woman in yellow/pink saree
     return (
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-100 to-pink-100 text-rose-700 border border-rose-200/70">
-        <HeartHandshake className="h-6 w-6" strokeWidth={1.8} />
-      </div>
+      <svg viewBox="0 0 64 64" className="h-14 w-14 shrink-0" aria-hidden="true">
+        <path d="M11 60c0-13 9-20 21-20s21 7 21 20" fill="#F43F5E" />
+        <path d="M16 58c4-10 12-16 26-17l4 19H16z" fill="#FACC15" />
+        <circle cx="32" cy="25" r="12.5" fill="#F7C9A9" />
+        <path d="M19 26c0-10 5-16 13-16s13 6 13 16c-2-7-6-10-13-10s-11 3-13 10z" fill="#1E293B" />
+        <circle cx="32" cy="21" r="1.4" fill="#DC2626" />
+        <circle cx="27.5" cy="26" r="1.2" fill="#0F172A" />
+        <circle cx="36.5" cy="26" r="1.2" fill="#0F172A" />
+        <path d="M28 31.5c2 2 6 2 8 0" stroke="#9A3412" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+      </svg>
     );
   }
   if (kind === 'disability') {
+    // Crisp bold royal-blue wheelchair icon matching screenshot
     return (
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-100 to-blue-100 text-sky-700 border border-sky-200/70">
-        <Accessibility className="h-6 w-6" strokeWidth={1.8} />
+      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#EFF6FF]">
+        <svg viewBox="0 0 48 48" className="h-11 w-11" fill="none" aria-hidden="true">
+          <circle cx="21" cy="10" r="4" fill="#1D4ED8" />
+          <path d="M20 16v13h12l4 9" stroke="#1D4ED8" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M20 22h9" stroke="#1D4ED8" strokeWidth="3.4" strokeLinecap="round" />
+          <path d="M17 24a10 10 0 1 0 13 13" stroke="#0E4194" strokeWidth="3.6" strokeLinecap="round" />
+        </svg>
       </div>
     );
   }
+  // Amma Vodi: smiling schoolboy with white shirt & blue backpack
   return (
-    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-100 to-teal-100 text-emerald-700 border border-emerald-200/70">
-      <BookOpen className="h-6 w-6" strokeWidth={1.8} />
+    <svg viewBox="0 0 64 64" className="h-14 w-14 shrink-0" aria-hidden="true">
+      <rect x="16" y="38" width="32" height="22" rx="8" fill="#1D4ED8" />
+      <path d="M21 40h22v20H21z" fill="#FFFFFF" />
+      <path d="M17 40h5v18h-5zM42 40h5v18h-5z" fill="#2563EB" />
+      <circle cx="32" cy="25" r="12" fill="#FCD9BD" />
+      <path d="M20 23c0-8 5-13 12-13s12 5 12 13c-3-4-7-5-12-5s-9 1-12 5z" fill="#1E293B" />
+      <circle cx="27.5" cy="26" r="1.2" fill="#0F172A" />
+      <circle cx="36.5" cy="26" r="1.2" fill="#0F172A" />
+      <path d="M28 31.5c2 2 6 2 8 0" stroke="#9A3412" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/* Warm illustrated golden money bag with ₹ */
+function MoneyBagIcon() {
+  return (
+    <div className="relative flex h-11 w-11 shrink-0 items-center justify-center">
+      <SparkRays className="absolute -left-3 -top-1 h-5 w-5 -rotate-45" />
+      <svg viewBox="0 0 48 48" className="h-10 w-10" aria-hidden="true">
+        <path d="M18 10h12l-2 6H20l-2-6z" fill="#F59E0B" />
+        <path
+          d="M19 16c-7 4-11 10-11 17 0 6 6 10 16 10s16-4 16-10c0-7-4-13-11-17H19z"
+          fill="#FBBF24"
+          stroke="#D97706"
+          strokeWidth="1.5"
+        />
+        <text
+          x="24"
+          y="35"
+          textAnchor="middle"
+          fontSize="16"
+          fontWeight="800"
+          fill="#78350F"
+          fontFamily="Inter, sans-serif"
+        >
+          ₹
+        </text>
+      </svg>
     </div>
   );
 }
 
-/* Subtle stylized Andhra Pradesh map silhouette SVG */
+/* Subtle faded Andhra Pradesh map silhouette */
 function AndhraMapSilhouette() {
   return (
     <svg
       viewBox="0 0 260 220"
       aria-hidden="true"
-      className="pointer-events-none select-none h-full w-auto opacity-[0.14] text-[#0B3B8C]"
+      className="pointer-events-none select-none h-full w-auto opacity-[0.18] text-[#60A5FA]"
       fill="currentColor"
     >
       <path d="M196 16c10 4 24 8 34 15-7 13-18 26-28 38-8 10-16 20-21 31-6 13-10 26-18 37-8 11-22 18-32 29-9 10-14 23-24 31-11 9-28 11-41 6-8-3-12-13-18-20-6-7-17-9-21-18-4-9 3-20 1-30-2-9-11-16-11-25 0-9 10-15 17-21 10-8 19-16 32-19 13-3 28 3 40-3 10-5 15-17 24-24 10-8 23-12 34-18 11-6 21-17 32-13z" />
-      <circle cx="195" cy="34" r="4" opacity="0.6" />
-      <circle cx="152" cy="88" r="3.5" opacity="0.6" />
-      <circle cx="118" cy="128" r="3.5" opacity="0.6" />
-      <circle cx="88" cy="172" r="3.5" opacity="0.6" />
     </svg>
   );
 }
 
-/* Dignified neoclassical Secretariat / Sachivalayam silhouette SVG */
-function SecretariatSilhouette() {
+/* Warm sandstone Secretariat / Sachivalayam building illustration matching screenshot */
+function SecretariatBuilding() {
   return (
     <svg
-      viewBox="0 0 520 260"
+      viewBox="0 0 540 230"
       aria-hidden="true"
-      className="pointer-events-none select-none h-full w-auto opacity-[0.22]"
+      className="pointer-events-none select-none h-full w-auto opacity-75"
       fill="none"
     >
-      {/* Soft clouds */}
-      <ellipse cx="140" cy="58" rx="70" ry="18" fill="#FFFFFF" opacity="0.7" />
-      <ellipse cx="380" cy="48" rx="85" ry="20" fill="#FFFFFF" opacity="0.6" />
-      {/* Dome */}
-      <path d="M210 112 C210 68, 310 68, 310 112 Z" fill="#1E40AF" opacity="0.45" />
-      <rect x="256" y="42" width="8" height="24" rx="2" fill="#0B3B8C" opacity="0.55" />
-      <circle cx="260" cy="40" r="5" fill="#0B3B8C" opacity="0.6" />
-      {/* Pediment */}
-      <polygon points="168,126 260,88 352,126" fill="#0B3B8C" opacity="0.5" />
-      {/* Main building wings */}
-      <rect x="52" y="138" width="416" height="96" rx="3" fill="#1E3A8A" opacity="0.32" />
-      <rect x="160" y="126" width="200" height="108" fill="#0B3B8C" opacity="0.4" />
-      {/* Pillars */}
-      {[178, 206, 234, 262, 290, 318, 342].map((x) => (
-        <rect key={x} x={x} y="134" width="9" height="96" rx="1.5" fill="#FFFFFF" opacity="0.55" />
-      ))}
-      {/* Side wing windows */}
-      {[74, 102, 130, 376, 404, 432].map((x) => (
-        <g key={x}>
-          <rect x={x} y="156" width="16" height="24" rx="8" fill="#FFFFFF" opacity="0.45" />
-          <rect x={x} y="192" width="16" height="24" rx="2" fill="#FFFFFF" opacity="0.4" />
+      {/* Perspective sunlit sandstone Secretariat blocks */}
+      <polygon points="150,205 150,96 290,72 290,205" fill="#E8D5BE" />
+      <polygon points="290,72 480,98 480,205 290,205" fill="#DFC7AB" />
+      {/* Roof parapet */}
+      <polygon points="146,96 290,68 484,96 484,104 290,77 146,104" fill="#C9AD8D" />
+      {/* Subtle window grid left facade */}
+      {[166, 192, 218, 244, 268].map((x) => (
+        <g key={`l_${x}`} fill="#94A3B8" opacity="0.55">
+          <rect x={x} y="114" width="14" height="14" rx="1" />
+          <rect x={x} y="138" width="14" height="14" rx="1" />
+          <rect x={x} y="162" width="14" height="14" rx="1" />
         </g>
       ))}
-      {/* Steps / base */}
-      <rect x="34" y="232" width="452" height="10" rx="2" fill="#0B3B8C" opacity="0.35" />
-      <rect x="20" y="242" width="480" height="14" rx="2" fill="#1E40AF" opacity="0.2" />
+      {/* Subtle window grid right facade */}
+      {[308, 336, 364, 392, 420, 448].map((x) => (
+        <g key={`r_${x}`} fill="#64748B" opacity="0.45">
+          <rect x={x} y="116" width="16" height="15" rx="1" />
+          <rect x={x} y="140" width="16" height="15" rx="1" />
+          <rect x={x} y="164" width="16" height="15" rx="1" />
+        </g>
+      ))}
+      {/* Green civic lawn & trees */}
+      <rect x="0" y="198" width="540" height="32" fill="#BBF7D0" opacity="0.55" />
+      {[85, 130, 325, 495].map((tx, i) => (
+        <g key={tx}>
+          <rect x={tx - 2} y={162 + (i % 2) * 8} width="4" height="38" fill="#78716C" opacity="0.6" />
+          <ellipse cx={tx} cy={156 + (i % 2) * 8} rx="18" ry="12" fill="#4ADE80" opacity="0.55" />
+        </g>
+      ))}
     </svg>
   );
 }
@@ -132,7 +259,7 @@ export function SahayaDashboard({
   onSendSummary,
   onLogout,
 }) {
-  // Default language is Telugu as requested
+  // Default language is Telugu matching the reference screenshot
   const [language, setLanguage] = useState('te');
   const [fontScaleIdx, setFontScaleIdx] = useState(0);
   const [activeStep, setActiveStep] = useState(1);
@@ -144,7 +271,6 @@ export function SahayaDashboard({
   const t = SAHAYA_TEXT[language] || SAHAYA_TEXT.te;
   const fontScale = FONT_SCALES[fontScaleIdx];
 
-  // Track which schemes already have booked slots in office_appointments
   const appliedSchemeCodes = useMemo(() => {
     const codes = new Set();
     for (const appt of dashboardState.office_appointments || []) {
@@ -159,15 +285,15 @@ export function SahayaDashboard({
     return codes;
   }, [dashboardState.office_appointments]);
 
-  // Dynamic sum of unapplied eligible schemes
-  const missingAnnualTotal = useMemo(() => {
-    return SAHAYA_SCHEMES.reduce((sum, scheme) => {
-      if (appliedSchemeCodes.has(scheme.code)) return sum;
-      return sum + scheme.annualAmount;
-    }, 0);
-  }, [appliedSchemeCodes]);
+  const missingAnnualTotal = useMemo(
+    () =>
+      SAHAYA_SCHEMES.reduce(
+        (sum, scheme) => (appliedSchemeCodes.has(scheme.code) ? sum : sum + scheme.annualAmount),
+        0
+      ),
+    [appliedSchemeCodes]
+  );
 
-  // Derive active progress step (1 -> 4)
   const currentStep = useMemo(() => {
     if (appliedSchemeCodes.size > 0 || (dashboardState.office_appointments || []).length > 0) {
       return 4;
@@ -175,7 +301,13 @@ export function SahayaDashboard({
     if (selectedScheme) return 3;
     if ((dashboardState.eligibility_checks || []).length > 0) return 2;
     return activeStep;
-  }, [appliedSchemeCodes, dashboardState.office_appointments, selectedScheme, dashboardState.eligibility_checks, activeStep]);
+  }, [
+    appliedSchemeCodes,
+    dashboardState.office_appointments,
+    selectedScheme,
+    dashboardState.eligibility_checks,
+    activeStep,
+  ]);
 
   const micLabel = isCallActive
     ? orbState === 'speaking'
@@ -186,9 +318,7 @@ export function SahayaDashboard({
     : t.speakPill;
 
   const livePromptText =
-    isCallActive || isSimulating
-      ? orbSubtitle || t.promptDefault
-      : t.promptDefault;
+    isCallActive || isSimulating ? orbSubtitle || t.promptDefault : t.promptDefault;
 
   const handleOpenDocs = (scheme) => {
     setSelectedScheme(scheme);
@@ -207,7 +337,7 @@ export function SahayaDashboard({
     });
     setSummaryToast({
       ok: true,
-      text: `Slot booked for ${title}! Check AI Assistant drawer for your SHY token.`,
+      text: `Slot booked for ${title}! Open Live Transcript to view your SHY token.`,
     });
     setTimeout(() => setSummaryToast(null), 4500);
   };
@@ -238,7 +368,7 @@ export function SahayaDashboard({
 
   return (
     <div className={`min-h-screen bg-white text-[#0F172A] flex flex-col ${fontScale.className}`}>
-      {/* Prominent Red Scam Alert Banner whenever scam_alerts has records */}
+      {/* Top Scam Alert Banner (Supabase Realtime HIGH RISK) */}
       <ScamAlertBanner
         alerts={dashboardState.scam_alerts || []}
         acknowledgedIds={acknowledgedAlertIds}
@@ -247,30 +377,26 @@ export function SahayaDashboard({
 
       {/* 1. TOP HEADER BAR */}
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-[1220px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          {/* Left: Sahaya Logo + Divider + Govt of Andhra Pradesh */}
+        <div className="mx-auto flex h-[60px] max-w-[1180px] items-center justify-between gap-3 px-4 sm:px-6">
+          {/* Left: Sahaya Logo + Divider + Govt of Andhra Pradesh Emblem */}
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0B3B8C] to-[#1D4ED8] text-white shadow-sm">
-                <Mic className="h-[18px] w-[18px]" strokeWidth={2.2} />
-              </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <SahayaLogoMark />
               <div className="leading-tight">
-                <div className="text-[17px] font-extrabold tracking-tight text-[#0B3B8C]">
+                <div className="text-[19px] font-extrabold tracking-tight text-[#0B3B8C]">
                   Sahaya
                 </div>
-                <div className="text-[10px] font-medium text-[#64748B] tracking-wide">
+                <div className="text-[10px] font-semibold text-[#475569] tracking-tight">
                   {t.tagline}
                 </div>
               </div>
             </div>
 
-            <span className="hidden md:block h-7 w-px bg-[#CBD5E1] mx-1" />
+            <span className="hidden sm:block h-8 w-px bg-[#CBD5E1] mx-1" />
 
-            <div className="hidden md:flex items-center gap-2 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-amber-300 bg-amber-50 text-[10px] font-bold text-amber-800">
-                AP
-              </div>
-              <span className="text-xs font-semibold text-[#334155] truncate">
+            <div className="hidden sm:flex items-center gap-2 min-w-0">
+              <GovernmentEmblem />
+              <span className="text-[11px] font-semibold leading-tight text-[#1E293B] max-w-[120px]">
                 {t.govLabel}
               </span>
             </div>
@@ -281,7 +407,7 @@ export function SahayaDashboard({
             <div
               role="group"
               aria-label="Language toggle"
-              className="inline-flex items-center rounded-full border border-[#CBD5E1] bg-[#F1F5F9] p-0.5"
+              className="inline-flex items-center rounded-full border border-[#CBD5E1] bg-white p-0.5 shadow-sm"
             >
               {[
                 { id: 'te', label: 'తెలుగు' },
@@ -294,9 +420,9 @@ export function SahayaDashboard({
                     key={opt.id}
                     type="button"
                     onClick={() => setLanguage(opt.id)}
-                    className={`rounded-full px-2.5 sm:px-3 py-1 text-[11px] font-semibold transition ${
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
                       active
-                        ? 'bg-[#1D4ED8] text-white shadow-sm'
+                        ? 'bg-[#0E4194] text-white shadow-sm'
                         : 'text-[#334155] hover:text-[#0B3B8C]'
                     }`}
                   >
@@ -309,7 +435,7 @@ export function SahayaDashboard({
             <button
               type="button"
               onClick={() => setFontScaleIdx((i) => (i + 1) % FONT_SCALES.length)}
-              title="Toggle font size for accessibility"
+              title="Toggle font size"
               aria-label="Toggle font size"
               className="inline-flex h-8 min-w-[2.25rem] items-center justify-center rounded-full border border-[#CBD5E1] bg-white px-2 text-xs font-bold text-[#0B3B8C] hover:bg-[#EFF6FF] transition"
             >
@@ -330,103 +456,98 @@ export function SahayaDashboard({
       </header>
 
       {/* 2. HERO SECTION WITH CENTERED VOICE MIC */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-[#DCEBFF] via-[#EFF6FF] to-white border-b border-[#E2E8F0]/70">
-        {/* Decorative Faded AP Map Silhouette (Left) */}
-        <div className="absolute -left-6 top-2 bottom-2 hidden sm:block">
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#DCEBFF] via-[#EEF5FF] to-white">
+        {/* Subtle faded AP Map Silhouette behind left headline */}
+        <div className="absolute left-6 top-0 bottom-4 hidden sm:block">
           <AndhraMapSilhouette />
         </div>
 
-        {/* Decorative Secretariat / Sachivalayam Building (Right) */}
-        <div className="absolute right-0 bottom-0 h-[88%] hidden md:flex items-end">
-          <SecretariatSilhouette />
+        {/* Blended Secretariat / Sachivalayam building on right */}
+        <div
+          className="absolute right-0 bottom-0 h-[92%] hidden md:flex items-end"
+          style={{
+            WebkitMaskImage:
+              'linear-gradient(to left, rgba(0,0,0,0.95) 55%, rgba(0,0,0,0) 100%)',
+            maskImage:
+              'linear-gradient(to left, rgba(0,0,0,0.95) 55%, rgba(0,0,0,0) 100%)',
+          }}
+        >
+          <SecretariatBuilding />
         </div>
 
-        <div className="relative mx-auto max-w-[1220px] px-4 sm:px-6 lg:px-8 pt-10 pb-9">
-          <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-6">
+        <div className="relative mx-auto max-w-[1180px] px-4 sm:px-6 pt-5 pb-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-4">
             {/* Left Headline */}
             <div className="text-center md:text-left">
-              <p className="text-sm sm:text-base font-medium text-[#334155]">
+              <p className="text-base sm:text-lg font-bold text-[#1E293B] leading-tight">
                 {t.welcomeTo}
               </p>
-              <h1 className="mt-0.5 text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0B3B8C]">
+              <h1 className="text-4xl sm:text-[46px] font-extrabold tracking-tight text-[#0B3B8C] leading-[1.05]">
                 Sahaya
               </h1>
-              <p className="mt-2 text-sm sm:text-base font-medium text-[#475569]">
+              <p className="mt-1 text-sm sm:text-[15px] font-medium text-[#334155]">
                 {t.heroSubtitle}
               </p>
-              {session?.contact_masked && (
-                <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white/80 px-2.5 py-0.5 font-mono text-[11px] font-medium text-emerald-700">
-                  <CheckCircle2 className="h-3 w-3" />
-                  {session.contact_masked}
-                </p>
-              )}
             </div>
 
-            {/* Centerpiece Royal-Blue Voice Microphone Button */}
+            {/* Centerpiece Royal-Blue Voice Microphone Button + Pill */}
             <div className="flex flex-col items-center justify-center">
               <button
                 type="button"
                 onClick={onToggleVoice}
                 aria-label={isCallActive ? 'Stop voice call' : 'Start voice call'}
-                className="group relative flex h-28 w-28 sm:h-32 sm:w-32 items-center justify-center rounded-full focus:outline-none"
+                className="group relative flex h-[126px] w-[126px] items-center justify-center rounded-full focus:outline-none"
               >
-                {/* Soft glowing concentric rings */}
                 <span
-                  className={`absolute inset-0 rounded-full bg-[#1D4ED8]/15 transition-transform duration-500 ${
-                    isCallActive ? 'scale-125 animate-ping opacity-40' : 'scale-110 group-hover:scale-125'
+                  className={`absolute inset-0 rounded-full bg-[#3B82F6]/15 transition-transform duration-500 ${
+                    isCallActive ? 'scale-125 animate-ping opacity-45' : 'scale-105'
                   }`}
                 />
+                <span className="absolute inset-2.5 rounded-full bg-[#2563EB]/20" />
                 <span
-                  className={`absolute inset-2 rounded-full bg-[#1D4ED8]/20 transition-transform duration-500 ${
-                    isCallActive ? 'scale-110 animate-pulse' : 'scale-105'
-                  }`}
-                />
-                <span
-                  className={`relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-full shadow-[0_14px_34px_-8px_rgba(29,78,216,0.55)] transition-transform group-active:scale-95 ${
+                  className={`relative flex h-[96px] w-[96px] items-center justify-center rounded-full shadow-[0_14px_30px_-6px_rgba(29,78,216,0.5)] transition-transform group-hover:scale-[1.03] group-active:scale-95 ${
                     isCallActive
                       ? 'bg-gradient-to-br from-emerald-500 to-teal-600'
-                      : 'bg-gradient-to-br from-[#2563EB] to-[#0B3B8C]'
+                      : 'bg-gradient-to-b from-[#3B82F6] to-[#0E4194]'
                   }`}
                 >
                   {isCallActive && isMuted ? (
-                    <MicOff className="h-10 w-10 text-white" strokeWidth={2} />
+                    <MicOff className="h-11 w-11 text-white" strokeWidth={2.2} />
                   ) : (
-                    <Mic className="h-10 w-10 text-white" strokeWidth={2} />
+                    <Mic className="h-11 w-11 text-white" strokeWidth={2.2} />
                   )}
                 </span>
               </button>
 
-              <span className="-mt-3 relative z-10 inline-flex items-center rounded-full border border-[#BFDBFE] bg-white px-4 py-1 text-xs font-bold text-[#0B3B8C] shadow-sm">
-                {micLabel}
-              </span>
+              <div className="relative -mt-4 z-10 flex items-center">
+                <span className="inline-flex items-center rounded-full border border-[#DBEAFE] bg-white px-4 py-1 text-xs font-bold text-[#0B3B8C] shadow-[0_4px_12px_-2px_rgba(15,23,42,0.12)]">
+                  {micLabel}
+                </span>
+                <SparkRays className="ml-1 -mt-2 h-5 w-5" />
+              </div>
             </div>
 
-            {/* Right balance spacer (keeps mic dead-center over Secretariat) */}
-            <div className="hidden md:flex justify-end items-end self-end">
+            <div className="hidden md:flex justify-end self-start pt-1">
               <button
                 type="button"
                 onClick={onOpenAssistant}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#BFDBFE] bg-white/90 px-3.5 py-1.5 text-xs font-semibold text-[#1D4ED8] shadow-sm hover:bg-white transition"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#BFDBFE] bg-white/90 px-3 py-1 text-[11px] font-semibold text-[#0B3B8C] shadow-sm hover:bg-white transition"
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                Live Transcript &amp; Demo
+                <Sparkles className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                Demo / Transcript
               </button>
             </div>
           </div>
 
-          {/* Centered Rounded White Voice Prompt Pill */}
-          <div className="mt-7 flex justify-center">
+          {/* Centered White Voice Prompt Pill */}
+          <div className="mt-3.5 flex justify-center">
             <button
               type="button"
               onClick={onToggleVoice}
-              className="inline-flex max-w-2xl items-center gap-3 rounded-full border border-[#BFDBFE] bg-white px-5 py-3 shadow-[0_6px_22px_-8px_rgba(11,59,140,0.18)] hover:border-[#1D4ED8]/60 transition"
+              className="inline-flex w-full max-w-[680px] items-center justify-center gap-3 rounded-xl border border-[#BFDBFE] bg-white/95 px-5 py-2.5 shadow-[0_4px_16px_-6px_rgba(11,59,140,0.18)] hover:border-[#2563EB] transition"
             >
-              <AudioWaveform
-                className={`h-5 w-5 shrink-0 ${
-                  isCallActive ? 'text-emerald-600 animate-pulse' : 'text-[#1D4ED8]'
-                }`}
-              />
-              <span className="text-sm sm:text-[15px] font-medium text-[#1E293B] text-left">
+              <SoundwaveIcon active={isCallActive || isSimulating} />
+              <span className="text-sm sm:text-[15px] font-semibold text-[#1E293B] truncate">
                 {livePromptText}
               </span>
             </button>
@@ -434,13 +555,12 @@ export function SahayaDashboard({
         </div>
       </section>
 
-      {/* MAIN CONTENT CONTAINER */}
-      <main className="mx-auto w-full max-w-[1220px] flex-1 px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {/* Toast notification for SMS summary / Slot bookings */}
+      {/* MAIN CONTENT */}
+      <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 sm:px-6 pt-3 pb-6 space-y-4">
         {summaryToast && (
           <div
             role="status"
-            className={`rounded-xl border px-4 py-3 text-sm font-medium animate-fade-in ${
+            className={`rounded-xl border px-4 py-2.5 text-xs font-semibold animate-fade-in ${
               summaryToast.ok
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                 : 'border-amber-200 bg-amber-50 text-amber-800'
@@ -451,13 +571,12 @@ export function SahayaDashboard({
         )}
 
         {/* 3. 4-STEP PROGRESS TRACKER */}
-        <section aria-label="Application progress" className="mx-auto max-w-4xl px-2">
+        <section aria-label="Progress steps" className="mx-auto max-w-[920px] pt-1">
           <div className="relative flex items-start justify-between">
-            {/* Connecting track behind circles */}
-            <div className="absolute left-8 right-8 top-5 h-0.5 bg-[#E2E8F0]">
+            <div className="absolute left-[12.5%] right-[12.5%] top-[18px] h-[3px] bg-[#CBD5E1] rounded-full">
               <div
-                className="h-full bg-[#1D4ED8] transition-all duration-500"
-                style={{ width: `${((currentStep - 1) / 3) * 100}%` }}
+                className="h-full bg-[#1D4ED8] rounded-full transition-all duration-500"
+                style={{ width: `${Math.max(18, ((currentStep - 1) / 3) * 100)}%` }}
               />
             </div>
 
@@ -471,22 +590,22 @@ export function SahayaDashboard({
                   key={label}
                   type="button"
                   onClick={() => setActiveStep(stepNum)}
-                  className="relative z-10 flex flex-col items-center gap-2 text-center w-1/4"
+                  className="relative z-10 flex w-1/4 flex-col items-center gap-1.5 text-center"
                 >
                   <span
-                    className={`flex h-10 w-10 items-center justify-center rounded-full border-2 transition ${
+                    className={`flex h-9 w-9 items-center justify-center rounded-full border-2 border-white shadow-sm transition ${
                       isCurrent
-                        ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white shadow-[0_0_0_4px_rgba(29,78,216,0.14)]'
+                        ? 'bg-[#1D4ED8] text-white ring-4 ring-[#DBEAFE]'
                         : isCompleted
-                        ? 'border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]'
-                        : 'border-[#CBD5E1] bg-white text-[#94A3B8]'
+                        ? 'bg-[#0E4194] text-white'
+                        : 'bg-[#5B6B82] text-white'
                     }`}
                   >
-                    <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+                    <Icon className="h-[17px] w-[17px]" strokeWidth={2.2} />
                   </span>
                   <span
-                    className={`text-[11px] sm:text-xs font-semibold leading-tight ${
-                      isCurrent || isCompleted ? 'text-[#0B3B8C]' : 'text-[#64748B]'
+                    className={`text-[11px] sm:text-xs font-bold ${
+                      isCurrent || isCompleted ? 'text-[#0B3B8C]' : 'text-[#475569]'
                     }`}
                   >
                     {label}
@@ -499,17 +618,17 @@ export function SahayaDashboard({
 
         {/* 4. "YOUR ELIGIBLE SCHEMES" 4-CARD GRID */}
         <section>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-xl font-bold text-[#0F172A]">
-              <Sparkles className="h-5 w-5 text-[#1D4ED8]" />
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-1.5 text-[17px] font-bold text-[#0F172A]">
+              <Sparkles className="h-4 w-4 text-[#F59E0B] fill-[#FBBF24]" />
               <span>{t.eligibleHeading}</span>
             </h2>
-            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-amber-800">
-              Simulated / Prototype Estimates
+            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800">
+              Simulated / Prototype
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {SAHAYA_SCHEMES.map((scheme) => {
               const title = scheme.title[language] || scheme.title.en;
               const amount = scheme.amountLabel[language] || scheme.amountLabel.en;
@@ -518,25 +637,25 @@ export function SahayaDashboard({
               return (
                 <div
                   key={scheme.id}
-                  className="flex flex-col rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] hover:border-[#93C5FD] transition"
+                  className="flex flex-col rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.08)] hover:border-[#93C5FD] transition"
                 >
-                  <div className="flex items-start gap-3">
-                    <SchemeIllustration kind={scheme.iconKind} />
+                  <div className="flex items-center gap-3">
+                    <SchemeAvatar kind={scheme.iconKind} />
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-[15px] font-bold text-[#0F172A] leading-snug">
+                      <h3 className="text-[14px] font-extrabold text-[#0F172A] leading-tight truncate">
                         {title}
                       </h3>
-                      <p className="mt-1 text-base font-extrabold text-[#0B3B8C]">
+                      <p className="mt-0.5 text-[15px] font-extrabold text-[#0B3B8C]">
                         {amount}
                       </p>
                       <span
-                        className={`mt-2 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                        className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                           isApplied
-                            ? 'border-sky-200 bg-sky-50 text-sky-700'
-                            : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                            ? 'bg-sky-100 text-sky-800'
+                            : 'bg-[#DCFCE7] text-[#15803D]'
                         }`}
                       >
-                        <Check className="h-3 w-3" strokeWidth={2.5} />
+                        <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.5} />
                         {isApplied ? t.appliedBadge : t.eligibleBadge}
                       </span>
                     </div>
@@ -545,9 +664,10 @@ export function SahayaDashboard({
                   <button
                     type="button"
                     onClick={() => handleOpenDocs(scheme)}
-                    className="mt-5 flex h-10 w-full items-center justify-center rounded-xl bg-[#0B3B8C] px-4 text-xs font-semibold text-white hover:bg-[#1D4ED8] transition"
+                    className="mt-3.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#0E4194] px-4 text-xs font-semibold text-white hover:bg-[#1D4ED8] transition"
                   >
-                    {t.docsButton}
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>{t.docsButton}</span>
                   </button>
                 </div>
               );
@@ -555,34 +675,31 @@ export function SahayaDashboard({
           </div>
         </section>
 
-        {/* 5. BENEFIT HIGHLIGHT BANNER & BOTTOM ACTION BAR */}
-        <section className="space-y-6 pb-8">
-          {/* Full-width Soft Mint-Green Benefit Banner */}
-          <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] px-5 py-4 text-center shadow-sm">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-              <Wallet className="h-5 w-5" />
-            </div>
-            <p className="text-base sm:text-lg font-bold text-emerald-900">
+        {/* 5. BENEFIT HIGHLIGHT BANNER */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-[#BBF7D0] bg-[#ECFDF5] px-5 py-3 text-center">
+            <MoneyBagIcon />
+            <p className="text-base sm:text-xl font-extrabold text-[#0F172A]">
               {missingAnnualTotal > 0 ? (
                 <>
                   {t.missingPrefix}{' '}
-                  <span className="text-emerald-700 underline decoration-emerald-400 underline-offset-4">
+                  <span className="text-2xl sm:text-[26px] text-[#15803D]">
                     {formatINR(missingAnnualTotal)}
                   </span>{' '}
-                  {t.missingSuffix}
+                  <span className="font-bold text-[#1E293B]">{t.missingSuffix}</span>
                 </>
               ) : (
-                t.allAppliedMsg
+                <span className="text-emerald-800">{t.allAppliedMsg}</span>
               )}
             </p>
           </div>
 
-          {/* Bottom Centered Button Pair */}
+          {/* Bottom Centered Pill Button Pair */}
           <div className="flex flex-wrap items-center justify-center gap-3.5">
             <button
               type="button"
               onClick={() => setOfficerModalOpen(true)}
-              className="inline-flex h-12 items-center gap-2 rounded-full bg-[#1D4ED8] px-7 text-sm font-semibold text-white shadow-sm hover:bg-[#1E40AF] transition"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-[#0E4194] px-7 text-sm font-semibold text-white shadow-sm hover:bg-[#1D4ED8] transition"
             >
               <Phone className="h-4 w-4" />
               <span>{t.talkToOfficer}</span>
@@ -592,9 +709,9 @@ export function SahayaDashboard({
               type="button"
               onClick={handleSendSummary}
               disabled={sendingSummary}
-              className="inline-flex h-12 items-center gap-2 rounded-full border border-[#1D4ED8]/40 bg-white px-7 text-sm font-semibold text-[#0B3B8C] hover:bg-[#EFF6FF] transition disabled:opacity-50"
+              className="inline-flex h-11 items-center gap-2 rounded-full border-2 border-[#0E4194]/40 bg-white px-7 text-sm font-semibold text-[#0B3B8C] hover:bg-[#EFF6FF] transition disabled:opacity-50"
             >
-              <MessageSquare className="h-4 w-4 text-[#1D4ED8]" />
+              <MessageSquare className="h-4 w-4 text-[#0E4194]" />
               <span>{sendingSummary ? t.sendingSummary : t.sendSummary}</span>
             </button>
           </div>
@@ -620,7 +737,7 @@ export function SahayaDashboard({
           await onBookOfficeSlot(payload);
           setSummaryToast({
             ok: true,
-            text: `Prototype slot booked at ${payload.office_type} (${payload.slot_time})! Check Live Transcript for your SHY token.`,
+            text: `Prototype slot booked at ${payload.office_type} (${payload.slot_time})! Open Demo / Transcript for your SHY token.`,
           });
           setTimeout(() => setSummaryToast(null), 4500);
         }}
