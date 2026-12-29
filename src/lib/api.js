@@ -106,16 +106,16 @@ export async function patchGrievanceStatus(id, status, currentState) {
   }
 }
 
-export async function sendCitizenOtp({ phone, doc_type, doc_masked }) {
+export async function sendCitizenOtp({ channel = 'phone', contact }) {
   try {
     const res = await fetch(buildUrl('/api/auth/send-otp'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, doc_type, doc_masked }),
+      body: JSON.stringify({ channel, contact }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      return { ok: false, error: data.error || 'Unable to send OTP to WhatsApp.' };
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || 'Unable to send OTP.' };
     }
     return data;
   } catch {
@@ -126,16 +126,20 @@ export async function sendCitizenOtp({ phone, doc_type, doc_masked }) {
   }
 }
 
-export async function verifyCitizenOtp({ doc_type, doc_masked, phone, otp, full_name }) {
+export async function verifyCitizenOtp({
+  channel = 'phone',
+  contact,
+  otp,
+  full_name,
+}) {
   const cleanOtp = String(otp || '').replace(/\D/g, '').trim();
   try {
     const res = await fetch(buildUrl('/api/auth/verify-otp'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        doc_type,
-        doc_masked,
-        phone,
+        channel,
+        contact,
         otp: cleanOtp,
         full_name,
       }),

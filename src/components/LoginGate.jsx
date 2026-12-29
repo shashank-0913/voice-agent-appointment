@@ -2,28 +2,25 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
-  Lock,
+  Mail,
+  Phone,
   RotateCw,
   Shield,
   ShieldCheck,
 } from 'lucide-react';
 import {
-  DOC_TYPES,
-  formatDocInput,
-  maskDocNumber,
+  maskEmail,
   maskMobileNumber,
-  validateDocNumber,
+  validateEmail,
   validateIndianMobile,
 } from '../lib/identity';
 import { sendCitizenOtp, verifyCitizenOtp } from '../lib/api';
 
 export function LoginGate({ onVerified }) {
   const [step, setStep] = useState(1);
-  const [docType, setDocType] = useState('AADHAAR');
-  // Raw value is kept only in ephemeral Step 1 input state and cleared immediately on Step 2
-  const [docNumber, setDocNumber] = useState('');
-  const [docMasked, setDocMasked] = useState('');
+  const [channel, setChannel] = useState('phone'); // 'phone' | 'email'
   const [mobile, setMobile] = useState('');
+  const [email, setEmail] = useState('');
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
 
@@ -49,49 +46,47 @@ export function LoginGate({ onVerified }) {
     }
   }, [step]);
 
-  const activeDocMeta = DOC_TYPES.find((d) => d.id === docType) || DOC_TYPES[0];
+  const activeContact = channel === 'email' ? email.trim().toLowerCase() : mobile;
+  const maskedContact =
+    channel === 'email'
+      ? maskEmail(email)
+      : maskMobileNumber(mobile);
 
-  const handleDocTypeChange = (nextType) => {
-    setDocType(nextType);
-    setDocNumber('');
+  const handleChannelSwitch = (nextChannel) => {
+    setChannel(nextChannel);
     setError('');
   };
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
-    const docError = validateDocNumber(docType, docNumber);
-    if (docError) {
-      setError(docError);
-      return;
-    }
-    const mobileError = validateIndianMobile(mobile);
-    if (mobileError) {
-      setError(mobileError);
-      return;
-    }
-    if (!consent) {
-      setError('Please confirm consent for simulated identity verification.');
+    const validationError =
+      channel === 'email'
+        ? validateEmail(email)
+        : validateIndianMobile(mobile);
+
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
-    // Mask immediately before sending to backend (never send raw ID)
-    const masked = maskDocNumber(docType, docNumber);
+    if (!consent) {
+      setError('Please confirm consent for contact verification.');
+      return;
+    }
+
     setSending(true);
     setError('');
     const res = await sendCitizenOtp({
-      phone: mobile,
-      doc_type: docType,
-      doc_masked: masked,
+      channel,
+      contact: activeContact,
     });
     setSending(false);
 
     if (!res.ok) {
-      setError(res.error || 'Unable to send OTP to WhatsApp.');
+      setError(res.error || 'Unable to send OTP.');
       return;
     }
 
-    setDocMasked(masked);
-    setDocNumber(''); // Wipe raw document number from state immediately
     setOtpDeliveryInfo(res);
     setOtpDigits(['', '', '', '', '', '']);
     setSecondsLeft(30);
@@ -116,7 +111,6 @@ export function LoginGate({ onVerified }) {
       return;
     }
 
-    // Handle pasting multiple digits
     if (cleaned.length > 1) {
       const slice = cleaned.slice(0, 6).split('');
       setOtpDigits((prev) => {
@@ -126,8 +120,7 @@ export function LoginGate({ onVerified }) {
         }
         return next;
       });
-      const focusIdx = Math.min(slice.length, 5);
-      inputRefs.current[focusIdx]?.focus();
+      inputRefs.current[Math.min(slice.length, 5)]?.focus();
       setError('');
       return;
     }
@@ -154,9 +147,8 @@ export function LoginGate({ onVerified }) {
     setSending(true);
     setError('');
     const res = await sendCitizenOtp({
-      phone: mobile,
-      doc_type: docType,
-      doc_masked: docMasked,
+      channel,
+      contact: activeContact,
     });
     setSending(false);
 
@@ -182,9 +174,8 @@ export function LoginGate({ onVerified }) {
     setVerifying(true);
     setError('');
     const res = await verifyCitizenOtp({
-      doc_type: docType,
-      doc_masked: docMasked,
-      phone: mobile,
+      channel,
+      contact: activeContact,
       otp,
       full_name: 'Citizen',
     });
@@ -235,7 +226,7 @@ export function LoginGate({ onVerified }) {
                   1
                 </span>
               )}
-              Government ID & Mobile
+              Verify Contact
             </span>
             <span className="h-px flex-1 mx-3 bg-[#E5E7EB]" />
             <span
@@ -263,92 +254,89 @@ export function LoginGate({ onVerified }) {
                   Citizen Verification
                 </h2>
                 <p className="mt-0.5 text-xs text-[#6B7280]">
-                  Enter an authorized Government ID and mobile number to receive a verification OTP.
+                  Verify using your mobile number (WhatsApp OTP) or email address to access the portal.
                 </p>
               </div>
 
-              {/* Document Type Selector (Segmented Pills) */}
-              <div>
-                <span className="mb-1.5 block text-xs font-medium text-[#374151]">
-                  Authorized Document Type
-                </span>
-                <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#F3F4F6] p-1">
-                  {DOC_TYPES.map((type) => {
-                    const selected = docType === type.id;
-                    return (
-                      <button
-                        key={type.id}
-                        type="button"
-                        onClick={() => handleDocTypeChange(type.id)}
-                        className={`rounded-lg py-1.5 text-xs font-medium transition ${
-                          selected
-                            ? 'bg-white text-[#1E3A5F] shadow-sm'
-                            : 'text-[#6B7280] hover:text-[#111827]'
-                        }`}
-                      >
-                        {type.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Document Number Input */}
-              <div>
-                <label
-                  htmlFor="gov-doc-number"
-                  className="mb-1.5 flex items-center justify-between text-xs font-medium text-[#374151]"
+              {/* 2-Option Segmented Toggle: Mobile Number | Email */}
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#F3F4F6] p-1">
+                <button
+                  type="button"
+                  onClick={() => handleChannelSwitch('phone')}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition ${
+                    channel === 'phone'
+                      ? 'bg-white text-[#1E3A5F] shadow-sm'
+                      : 'text-[#6B7280] hover:text-[#111827]'
+                  }`}
                 >
-                  <span>{activeDocMeta.label} Number</span>
-                  {docNumber && (
-                    <span className="font-mono text-[10.5px] text-[#6B7280]">
-                      Saved as: {maskDocNumber(docType, docNumber)}
-                    </span>
-                  )}
-                </label>
-                <input
-                  id="gov-doc-number"
-                  type="text"
-                  autoComplete="off"
-                  value={docNumber}
-                  onChange={(e) => {
-                    setDocNumber(formatDocInput(docType, e.target.value));
-                    setError('');
-                  }}
-                  placeholder={activeDocMeta.placeholder}
-                  maxLength={activeDocMeta.maxLength}
-                  className="h-11 w-full rounded-lg border border-[#E5E7EB] bg-white px-3.5 font-mono text-sm tracking-wide text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#1E3A5F]/50 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/10"
-                />
-              </div>
-
-              {/* Mobile Number Input (+91 prefix) */}
-              <div>
-                <label
-                  htmlFor="mobile-number"
-                  className="mb-1.5 block text-xs font-medium text-[#374151]"
-                >
+                  <Phone className="h-3.5 w-3.5" />
                   Mobile Number
-                </label>
-                <div className="flex h-11 overflow-hidden rounded-lg border border-[#E5E7EB] bg-white focus-within:border-[#1E3A5F]/50 focus-within:ring-2 focus-within:ring-[#1E3A5F]/10">
-                  <span className="inline-flex items-center border-r border-[#E5E7EB] bg-[#F9FAFB] px-3 text-sm font-medium text-[#374151]">
-                    +91
-                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleChannelSwitch('email')}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition ${
+                    channel === 'email'
+                      ? 'bg-white text-[#1E3A5F] shadow-sm'
+                      : 'text-[#6B7280] hover:text-[#111827]'
+                  }`}
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  Email
+                </button>
+              </div>
+
+              {/* Dynamic Contact Input */}
+              {channel === 'phone' ? (
+                <div>
+                  <label
+                    htmlFor="mobile-number"
+                    className="mb-1.5 block text-xs font-medium text-[#374151]"
+                  >
+                    Mobile Number (WhatsApp OTP)
+                  </label>
+                  <div className="flex h-11 overflow-hidden rounded-lg border border-[#E5E7EB] bg-white focus-within:border-[#1E3A5F]/50 focus-within:ring-2 focus-within:ring-[#1E3A5F]/10">
+                    <span className="inline-flex items-center border-r border-[#E5E7EB] bg-[#F9FAFB] px-3 text-sm font-medium text-[#374151]">
+                      +91
+                    </span>
+                    <input
+                      id="mobile-number"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      value={mobile}
+                      onChange={(e) => {
+                        setMobile(e.target.value.replace(/\D/g, '').slice(0, 10));
+                        setError('');
+                      }}
+                      placeholder="9390836669"
+                      maxLength={10}
+                      className="h-full w-full bg-transparent px-3.5 font-mono text-sm tracking-wide text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label
+                    htmlFor="email-address"
+                    className="mb-1.5 block text-xs font-medium text-[#374151]"
+                  >
+                    Email Address
+                  </label>
                   <input
-                    id="mobile-number"
-                    type="tel"
-                    inputMode="numeric"
-                    autoComplete="tel-national"
-                    value={mobile}
+                    id="email-address"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
                     onChange={(e) => {
-                      setMobile(e.target.value.replace(/\D/g, '').slice(0, 10));
+                      setEmail(e.target.value);
                       setError('');
                     }}
-                    placeholder="9390836669"
-                    maxLength={10}
-                    className="h-full w-full bg-transparent px-3.5 font-mono text-sm tracking-wide text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none"
+                    placeholder="you@example.com"
+                    className="h-11 w-full rounded-lg border border-[#E5E7EB] bg-white px-3.5 text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#1E3A5F]/50 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/10"
                   />
                 </div>
-              </div>
+              )}
 
               {/* Consent Checkbox */}
               <label className="flex items-start gap-2.5 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-3 cursor-pointer">
@@ -362,7 +350,7 @@ export function LoginGate({ onVerified }) {
                   className="mt-0.5 h-4 w-4 rounded border-[#D1D5DB] text-[#1E3A5F] accent-[#1E3A5F]"
                 />
                 <span className="text-xs leading-relaxed text-[#4B5563]">
-                  I consent to simulated identity verification for this prototype demo.
+                  I consent to contact verification for this prototype demo.
                 </span>
               </label>
 
@@ -383,14 +371,6 @@ export function LoginGate({ onVerified }) {
                 <span>{sending ? 'Sending OTP…' : 'Send OTP'}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
-
-              <p className="flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] leading-snug text-amber-800">
-                <Lock className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                <span>
-                  A real 6-digit OTP is sent via WhatsApp Cloud API (and logged in the server
-                  console for local demoing).
-                </span>
-              </p>
             </form>
           ) : (
             <form onSubmit={handleVerifyOtp} className="space-y-4">
@@ -398,28 +378,27 @@ export function LoginGate({ onVerified }) {
                 <h2 className="text-base font-semibold text-[#111827]">
                   Enter Verification OTP
                 </h2>
-                <p className="mt-0.5 text-xs text-emerald-700 font-medium">
-                  6-digit OTP sent to your WhatsApp ({maskMobileNumber(mobile)})
+                <p className="mt-0.5 text-xs font-medium text-emerald-700">
+                  {channel === 'email'
+                    ? `6-digit OTP sent to your email (${maskedContact})`
+                    : `6-digit OTP sent to your WhatsApp (${maskedContact})`}
                 </p>
-                {otpDeliveryInfo && !otpDeliveryInfo.whatsapp_sent && (
+                {otpDeliveryInfo && !otpDeliveryInfo.delivered && (
                   <p className="mt-1 text-[11px] text-amber-700">
-                    WhatsApp API not delivered — check the server console for the 6-digit OTP.
+                    {channel === 'email'
+                      ? 'Email SMTP not configured — check the server console for the 6-digit OTP.'
+                      : 'WhatsApp API not delivered — check the server console for the 6-digit OTP.'}
                   </p>
                 )}
               </div>
 
-              {/* Masked Document & Mobile Summary */}
+              {/* Masked Contact Summary */}
               <div className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-3 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#111827] font-mono">
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                    <span className="truncate">
-                      {docType} • {docMasked}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 font-mono text-[11.5px] text-[#6B7280]">
-                    {maskMobileNumber(mobile)}
-                  </p>
+                <div className="flex items-center gap-2 min-w-0">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span className="font-mono text-xs font-semibold text-[#111827] truncate">
+                    {maskedContact}
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -492,10 +471,6 @@ export function LoginGate({ onVerified }) {
             </form>
           )}
         </div>
-
-        <p className="mt-4 text-center text-[11px] text-[#9CA3AF]">
-          Raw government ID numbers are never stored in browser storage or Supabase.
-        </p>
       </div>
     </div>
   );

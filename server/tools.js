@@ -424,111 +424,99 @@ export async function updateGrievanceStatus(id, status) {
 }
 
 /**
- * Simulated prototype OTP verification & masked citizen upsert.
- * Never persists raw Aadhaar/PAN/Passport numbers — only doc_type & doc_masked.
+ * Upsert verified citizen contact (mobile number or email) into Supabase `citizens`.
+ * No government ID numbers (Aadhaar/PAN/Passport) are collected or stored.
  */
 export async function verifyCitizenIdentity({
-  doc_type,
-  doc_masked,
+  channel = 'phone',
+  contact,
   phone,
-  otp,
   full_name = 'Citizen',
-  skipOtpCheck = false,
 }) {
-  if (!skipOtpCheck) {
-    const expectedOtp = (process.env.DEMO_OTP || '123456').trim();
-    const submittedOtp = String(otp || '').replace(/\D/g, '').trim();
-    if (submittedOtp !== expectedOtp) {
-      const err = new Error('Invalid or expired OTP');
+  const resolvedChannel = channel === 'email' ? 'email' : 'phone';
+  const rawContact = String(contact || phone || '').trim();
+  const verifiedAt = new Date().toISOString();
+  const safeName = String(full_name || 'Citizen').trim() || 'Citizen';
+
+  let cleanPhone = null;
+  let cleanEmail = null;
+  let contactMasked = '';
+
+  if (resolvedChannel === 'email') {
+    cleanEmail = rawContact.toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      const err = new Error('Enter a valid email address.');
       err.statusCode = 400;
       throw err;
     }
+    const [local = '', domain = ''] = cleanEmail.split('@');
+    contactMasked = `${local.slice(0, 1)}•••@${domain}`;
+  } else {
+    cleanPhone = rawContact.replace(/\D/g, '').slice(-10);
+    if (!/^[6-9][0-9]{9}$/.test(cleanPhone)) {
+      const err = new Error('Enter a valid 10-digit Indian mobile number.');
+      err.statusCode = 400;
+      throw err;
+    }
+    contactMasked = `+91 ••••••${cleanPhone.slice(-4)}`;
   }
-
-  const allowedTypes = ['AADHAAR', 'PAN', 'PASSPORT'];
-  const normalizedType = allowedTypes.includes(String(doc_type || '').toUpperCase())
-    ? String(doc_type).toUpperCase()
-    : 'AADHAAR';
-
-  // Defensive masking in case a caller ever accidentally sends an unmasked string
-  const rawMasked = String(doc_masked || '').trim();
-  const safeMasked = rawMasked.includes('X')
-    ? rawMasked
-    : normalizedType === 'AADHAAR'
-    ? `XXXX-XXXX-${rawMasked.replace(/\D/g, '').slice(-4).padStart(4, '0')}`
-    : `XXXXXX${rawMasked.slice(-4).padStart(4, '0')}`;
-
-  const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
-  if (!/^[6-9][0-9]{9}$/.test(cleanPhone)) {
-    const err = new Error('Enter a valid 10-digit Indian mobile number.');
-    err.statusCode = 400;
-    throw err;
-  }
-
-  const phoneMasked = `+91 ••••••${cleanPhone.slice(-4)}`;
-  const verifiedAt = new Date().toISOString();
-  const safeName = String(full_name || 'Citizen').trim() || 'Citizen';
 
   let citizen = null;
   let storage = 'memory';
 
   if (supabase) {
     storage = 'supabase';
-    // Check for existing citizen record with this phone number
-    const { data: existing } = await supabase
-      .from('citizens')
-      .select('*')
-      .eq('phone', cleanPhone)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    let existing = null;
 
-    const richFields = {
+    if (cleanPhone) {
+      const { data } = await supabase
+        .from('citizens')
+        .select('*')
+        .eq('phone', cleanPhone)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      existing = data || null;
+    } else if (cleanEmail) {
+      const { data } = await supabase
+        .from('citizens')
+        .select('*')
+        .ilike('category', `%${contactMasked}%`)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      existing = data || null;
+    }
+
+    const baseFields = {
       full_name: existing?.full_name || safeName,
-      phone: cleanPhone,
-      category: existing?.category || `Verified Prototype (${normalizedType} • ${safeMasked})`,
-      doc_type: normalizedType,
-      doc_masked: safeMasked,
-      mobile_verified: true,
+      phone: cleanPhone || existing?.phone || null,
+      category:
+        existing?.category ||
+        (resolvedChannel === 'email'
+          ? `Verified Email (${contactMasked})`
+          : `Verified Mobile (${contactMasked})`),
     };
 
     const attempt = existing
-      ? await supabase.from('citizens').update(richFields).eq('id', existing.id).select().single()
-      : await supabase.from('citizens').insert(richFields).select().single();
+      ? await supabase.from('citizens').update(baseFields).eq('id', existing.id).select().single()
+      : await supabase.from('citizens').insert(baseFields).select().single();
 
-    if (!attempt.error && attempt.data) {
-      citizen = attempt.data;
+    if (attempt.error) {
+      console.warn('[supabase] Citizen upsert warning:', attempt.error.message);
     } else {
-      // Graceful fallback if doc_type / doc_masked / mobile_verified columns are not yet migrated
-      const fallbackFields = {
-        full_name: existing?.full_name || safeName,
-        phone: cleanPhone,
-        category: existing?.category || `Verified Prototype (${normalizedType} • ${safeMasked})`,
-      };
-      const fallbackAttempt = existing
-        ? await supabase
-            .from('citizens')
-            .update(fallbackFields)
-            .eq('id', existing.id)
-            .select()
-            .single()
-        : await supabase.from('citizens').insert(fallbackFields).select().single();
-
-      if (fallbackAttempt.error) {
-        console.warn('[supabase] Citizen upsert fallback warning:', fallbackAttempt.error.message);
-      } else {
-        citizen = fallbackAttempt.data;
-      }
+      citizen = attempt.data;
     }
   } else {
     citizen = {
       id: makeId('cit'),
       full_name: safeName,
       phone: cleanPhone,
-      category: `Verified Prototype (${normalizedType} • ${safeMasked})`,
-      doc_type: normalizedType,
-      doc_masked: safeMasked,
-      mobile_verified: true,
+      email: cleanEmail,
+      category:
+        resolvedChannel === 'email'
+          ? `Verified Email (${contactMasked})`
+          : `Verified Mobile (${contactMasked})`,
       created_at: verifiedAt,
     };
     store.citizens.unshift(citizen);
@@ -536,16 +524,21 @@ export async function verifyCitizenIdentity({
 
   return {
     ok: true,
+    verified: true,
     storage,
+    channel: resolvedChannel,
     citizen,
     session: {
       citizen_id: citizen?.id || null,
       full_name: citizen?.full_name || safeName,
-      doc_type: normalizedType,
-      doc_masked: safeMasked,
+      channel: resolvedChannel,
+      contact: resolvedChannel === 'email' ? cleanEmail : cleanPhone,
+      contact_masked: contactMasked,
       phone: cleanPhone,
-      phone_masked: phoneMasked,
-      mobile_verified: true,
+      phone_masked: cleanPhone ? contactMasked : null,
+      email_masked: cleanEmail ? contactMasked : null,
+      mobile_verified: resolvedChannel === 'phone',
+      email_verified: resolvedChannel === 'email',
       verified_at: verifiedAt,
     },
   };

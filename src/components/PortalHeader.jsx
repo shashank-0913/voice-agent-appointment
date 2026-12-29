@@ -131,16 +131,11 @@ export function PortalHeader({
                 <div className="rounded-lg bg-[#F9FAFB] px-3 py-2.5">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-[#111827]">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                    <span>Verified Citizen Session</span>
+                    <span>Verified Contact</span>
                   </div>
-                  {session?.doc_masked && (
+                  {session?.contact_masked && (
                     <p className="mt-1 font-mono text-[11px] text-[#4B5563]">
-                      {session.doc_type} • {session.doc_masked}
-                    </p>
-                  )}
-                  {session?.phone_masked && (
-                    <p className="font-mono text-[11px] text-[#6B7280]">
-                      {session.phone_masked}
+                      {session.contact_masked}
                     </p>
                   )}
                 </div>

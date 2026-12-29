@@ -83,12 +83,18 @@ app.get('/api/state', async (_req, res) => {
 
 /**
  * POST /api/auth/send-otp
- * Generates a random 6-digit OTP, stores it for 5 min, logs it for local demos,
- * and sends it to the user's WhatsApp via Meta Cloud API.
+ * Accepts { channel: "phone" | "email", contact }.
+ * Generates a random 6-digit OTP (5m TTL), logs it locally, and sends via:
+ *  - Meta WhatsApp Cloud API (channel === "phone")
+ *  - Supabase Auth email OTP / console fallback (channel === "email")
  */
 app.post('/api/auth/send-otp', async (req, res) => {
   try {
-    const result = await sendLoginOtp(req.body || {});
+    const { channel = 'phone', contact, phone } = req.body || {};
+    const result = await sendLoginOtp({
+      channel: channel === 'email' ? 'email' : 'phone',
+      contact: contact || phone,
+    });
     return res.json(result);
   } catch (err) {
     return res.status(err.statusCode || 400).json({
@@ -100,12 +106,20 @@ app.post('/api/auth/send-otp', async (req, res) => {
 
 /**
  * POST /api/auth/verify-otp
- * Verifies the submitted 6-digit OTP (or "123456" if ALLOW_DEMO_OTP=true),
- * deletes the used OTP, upserts masked citizen info into Supabase, and returns verified: true.
+ * Accepts { channel: "phone" | "email", contact, otp, full_name? }.
+ * Verifies the 6-digit OTP (or "123456" if ALLOW_DEMO_OTP=true), deletes it,
+ * and upserts the verified citizen record in Supabase.
  */
 app.post('/api/auth/verify-otp', async (req, res) => {
-  const { phone, otp, doc_type, doc_masked, full_name } = req.body || {};
-  const check = consumeLoginOtp({ phone, otp });
+  const { channel = 'phone', contact, phone, otp, full_name } = req.body || {};
+  const resolvedChannel = channel === 'email' ? 'email' : 'phone';
+  const resolvedContact = contact || phone;
+
+  const check = consumeLoginOtp({
+    channel: resolvedChannel,
+    contact: resolvedContact,
+    otp,
+  });
 
   if (!check.valid) {
     return res.status(400).json({
@@ -116,11 +130,9 @@ app.post('/api/auth/verify-otp', async (req, res) => {
 
   try {
     const result = await verifyCitizenIdentity({
-      doc_type: doc_type || check.doc_type,
-      doc_masked: doc_masked || check.doc_masked,
-      phone: check.phone || phone,
+      channel: check.channel,
+      contact: check.contact,
       full_name,
-      skipOtpCheck: true,
     });
     return res.json({
       ...result,

@@ -772,14 +772,13 @@ export default function App() {
               <h1 className="text-[26px] sm:text-[28px] font-bold tracking-tight text-[#111827]">
                 {t.greeting}
               </h1>
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-emerald-700">
-                {session.doc_type} • {session.doc_masked}
-              </span>
+              {session.contact_masked && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-emerald-700">
+                  Verified • {session.contact_masked}
+                </span>
+              )}
             </div>
-            <p className="mt-1 text-sm text-[#6B7280]">
-              {t.subtitle} · Verified mobile{' '}
-              <span className="font-mono text-[#374151]">{session.phone_masked}</span>
-            </p>
+            <p className="mt-1 text-sm text-[#6B7280]">{t.subtitle}</p>
           </div>
           <button
             type="button"
