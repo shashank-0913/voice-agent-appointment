@@ -345,11 +345,20 @@ export async function getStateSnapshot() {
     // Optional ExoCall call_logs table (non-fatal if not yet created)
     let callLogs = [];
     try {
-      const { data: logsData, error: logsErr } = await supabase
+      let { data: logsData, error: logsErr } = await supabase
         .from('call_logs')
-        .select('*')
+        .select(
+          'id, phone, scheme_name, scheme_status, summary, next_steps, rejection_reason, application_requested, application_id, application_status'
+        )
         .order('created_at', { ascending: false })
         .limit(25);
+      if (logsErr && /column .* does not exist/i.test(logsErr.message)) {
+        ({ data: logsData, error: logsErr } = await supabase
+          .from('call_logs')
+          .select('id, phone, summary, created_at')
+          .order('created_at', { ascending: false })
+          .limit(25));
+      }
       if (!logsErr && Array.isArray(logsData)) {
         callLogs = logsData;
       }
