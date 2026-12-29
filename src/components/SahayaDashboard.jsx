@@ -406,7 +406,7 @@ export function SahayaDashboard({
   const stepIcons = [User, Gift, FileText, Check];
 
   return (
-    <div className={`min-h-screen bg-white text-[#0F172A] flex flex-col ${fontScale.className}`}>
+    <div className={`min-h-screen bg-transparent text-[#0F172A] flex flex-col ${fontScale.className}`}>
       {/* Top Scam Alert Banner (Supabase Realtime HIGH RISK) */}
       <ScamAlertBanner
         alerts={dashboardState.scam_alerts || []}
@@ -415,7 +415,7 @@ export function SahayaDashboard({
       />
 
       {/* 1. TOP HEADER BAR */}
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-white/25 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-[60px] max-w-[1180px] items-center justify-between gap-3 px-4 sm:px-6">
           {/* Left: Sahaya Logo + Divider + Govt of Andhra Pradesh Emblem */}
           <div className="flex items-center gap-3 min-w-0">
@@ -496,15 +496,15 @@ export function SahayaDashboard({
       </header>
 
       {/* 2. HERO SECTION WITH CENTERED VOICE MIC */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-[#DCEBFF] via-[#EEF5FF] to-white">
+      <section className="relative overflow-hidden bg-transparent">
         {/* Subtle faded AP Map Silhouette behind left headline */}
-        <div className="absolute left-6 top-0 bottom-4 hidden sm:block">
+        <div className="absolute left-6 top-0 bottom-4 hidden sm:block opacity-20">
           <AndhraMapSilhouette />
         </div>
 
         {/* Blended Secretariat / Sachivalayam building on right */}
         <div
-          className="absolute right-0 bottom-0 h-[92%] hidden md:flex items-end"
+          className="absolute right-0 bottom-0 h-[92%] hidden md:flex items-end opacity-20"
           style={{
             WebkitMaskImage:
               'linear-gradient(to left, rgba(0,0,0,0.95) 55%, rgba(0,0,0,0) 100%)',
@@ -519,13 +519,13 @@ export function SahayaDashboard({
           <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-4">
             {/* Left Headline */}
             <div className="text-center md:text-left">
-              <p className="text-base sm:text-lg font-bold text-[#1E293B] leading-tight">
+              <p className="text-base sm:text-lg font-bold text-purple-100 leading-tight drop-shadow-sm">
                 {t.welcomeTo}
               </p>
-              <h1 className="text-4xl sm:text-[46px] font-extrabold tracking-tight text-[#0B3B8C] leading-[1.05]">
+              <h1 className="text-4xl sm:text-[46px] font-extrabold tracking-tight text-white leading-[1.05] drop-shadow-md">
                 Your&apos;sమిత్ర
               </h1>
-              <p className="mt-1 text-sm sm:text-[15px] font-medium text-[#334155]">
+              <p className="mt-1 text-sm sm:text-[15px] font-medium text-purple-100/90 drop-shadow-sm">
                 {t.heroSubtitle}
               </p>
             </div>
@@ -656,9 +656,9 @@ export function SahayaDashboard({
         {/* 3. 4-STEP PROGRESS TRACKER */}
         <section aria-label="Progress steps" className="mx-auto max-w-[920px] pt-1">
           <div className="relative flex items-start justify-between">
-            <div className="absolute left-[12.5%] right-[12.5%] top-[18px] h-[3px] bg-[#CBD5E1] rounded-full">
+            <div className="absolute left-[12.5%] right-[12.5%] top-[18px] h-[3px] bg-white/30 rounded-full">
               <div
-                className="h-full bg-[#1D4ED8] rounded-full transition-all duration-500"
+                className="h-full bg-[#a855f7] rounded-full transition-all duration-500"
                 style={{ width: `${Math.max(18, ((currentStep - 1) / 3) * 100)}%` }}
               />
             </div>
@@ -678,7 +678,7 @@ export function SahayaDashboard({
                   <span
                     className={`flex h-9 w-9 items-center justify-center rounded-full border-2 border-white shadow-sm transition ${
                       isCurrent
-                        ? 'bg-[#1D4ED8] text-white ring-4 ring-[#DBEAFE]'
+                        ? 'bg-[#1D4ED8] text-white ring-4 ring-purple-300/40'
                         : isCompleted
                         ? 'bg-[#0E4194] text-white'
                         : 'bg-[#5B6B82] text-white'
@@ -687,8 +687,8 @@ export function SahayaDashboard({
                     <Icon className="h-[17px] w-[17px]" strokeWidth={2.2} />
                   </span>
                   <span
-                    className={`text-[11px] sm:text-xs font-bold ${
-                      isCurrent || isCompleted ? 'text-[#0B3B8C]' : 'text-[#475569]'
+                    className={`text-[11px] sm:text-xs font-bold drop-shadow-sm ${
+                      isCurrent || isCompleted ? 'text-white' : 'text-purple-100/80'
                     }`}
                   >
                     {label}
@@ -702,10 +702,10 @@ export function SahayaDashboard({
         {/* 4. "YOUR ELIGIBLE SCHEMES" EXPANDED 18-SCHEME DIRECTORY */}
         <section>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-1.5 text-[17px] font-bold text-[#0F172A]">
+            <h2 className="flex items-center gap-1.5 text-[17px] font-bold text-white drop-shadow-sm">
               <Sparkles className="h-4 w-4 text-[#F59E0B] fill-[#FBBF24]" />
               <span>{t.eligibleHeading}</span>
-              <span className="ml-1 text-xs font-semibold text-[#64748B]">
+              <span className="ml-1 text-xs font-semibold text-purple-200">
                 ({filteredSchemes.length})
               </span>
             </h2>
@@ -762,7 +762,7 @@ export function SahayaDashboard({
               return (
                 <div
                   key={scheme.id}
-                  className="flex flex-col rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.08)] hover:border-[#93C5FD] transition"
+                  className="flex flex-col rounded-2xl border border-white/50 bg-white/95 backdrop-blur-sm p-4 shadow-[0_8px_24px_-8px_rgba(15,10,40,0.45)] hover:border-purple-300 transition"
                 >
                   <div className="flex items-start gap-3">
                     <SchemeAvatar kind={scheme.iconKind} />
@@ -802,7 +802,7 @@ export function SahayaDashboard({
           </div>
 
           {filteredSchemes.length === 0 && (
-            <div className="mt-4 rounded-2xl border border-dashed border-[#CBD5E1] py-10 text-center text-sm text-[#64748B]">
+            <div className="mt-4 rounded-2xl border border-dashed border-white/40 bg-white/90 backdrop-blur-sm py-10 text-center text-sm text-[#475569]">
               No schemes matched your search. Clear the filter to view all 18 schemes.
             </div>
           )}
@@ -833,7 +833,7 @@ export function SahayaDashboard({
         </section>
 
         {/* RECENT CALL OUTCOMES TABLE (ExoCall call_logs) */}
-        <section className="rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] overflow-hidden">
+        <section className="rounded-2xl border border-white/50 bg-white/95 backdrop-blur-sm shadow-[0_8px_24px_-8px_rgba(15,10,40,0.45)] overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5">
             <div className="flex items-center gap-2">
               <Phone className="h-4 w-4 text-[#0E4194]" />

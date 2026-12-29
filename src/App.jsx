@@ -42,6 +42,7 @@ import { VoiceAssistantDrawer } from './components/VoiceAssistantDrawer';
 import { LoginGate } from './components/LoginGate';
 import { SahayaDashboard } from './components/SahayaDashboard';
 import { LiveApplicationFormDrawer } from './components/LiveApplicationFormDrawer';
+import { WaveformBackground } from './components/WaveformBackground';
 import {
   clearSavedSession,
   loadSavedSession,
@@ -1065,11 +1066,20 @@ export default function App() {
 
   // No valid citizen session -> always show Citizen Login at /
   if (!session) {
-    return <LoginGate onVerified={handleVerifiedCitizenLogin} />;
+    return (
+      <div className="relative min-h-screen">
+        <WaveformBackground />
+        <div className="relative z-10">
+          <LoginGate onVerified={handleVerifiedCitizenLogin} />
+        </div>
+      </div>
+    );
   }
 
   return (
-    <>
+    <div className="relative min-h-screen">
+      <WaveformBackground />
+      <div className="relative z-10">
       <SahayaDashboard
         session={session}
         dashboardState={dashboardState}
@@ -1183,6 +1193,7 @@ export default function App() {
           <span>{isCallActive ? 'Call Active · Transcript' : "Your'sమిత్ర AI"}</span>
         </button>
       )}
-    </>
+      </div>
+    </div>
   );
 }

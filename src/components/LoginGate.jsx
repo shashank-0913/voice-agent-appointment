@@ -190,28 +190,28 @@ export function LoginGate({ onVerified }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#111827] flex flex-col items-center justify-center px-4 py-10">
+    <div className="min-h-screen bg-transparent text-[#111827] flex flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-[440px]">
         {/* Brand lockup above card */}
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#1E3A5F] to-[#334155] text-white shadow-sm ring-4 ring-[#EFF6FF]">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6d28d9] to-[#4c1d95] text-white shadow-lg ring-4 ring-purple-400/25">
             <Shield className="h-6 w-6" strokeWidth={2} />
           </div>
           <div className="mt-3 flex items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-[#1E3A5F]">
+            <h1 className="text-xl font-bold tracking-tight text-white">
               Your&apos;sమిత్ర
             </h1>
             <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-800">
               Prototype
             </span>
           </div>
-          <p className="mt-1 text-xs text-[#6B7280]">
+          <p className="mt-1 text-xs text-purple-100/85">
             Citizen Welfare Access & Sachivalayam Slot Portal
           </p>
         </div>
 
         {/* Centered Login Card */}
-        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 sm:p-7 shadow-[0_4px_20px_-6px_rgba(17,24,39,0.06)]">
+        <div className="rounded-2xl border border-white/40 bg-white/95 backdrop-blur-md p-6 sm:p-7 shadow-[0_16px_45px_-12px_rgba(0,0,0,0.5)]">
           {/* Step Progress */}
           <div className="mb-5 flex items-center justify-between text-[11px] font-medium">
             <span

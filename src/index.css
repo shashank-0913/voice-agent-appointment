@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    --bg: #f9fafb;
+    --bg: #181629;
     --surface: #ffffff;
     --surface-muted: #f3f4f6;
     --border: #e5e7eb;
@@ -27,6 +27,29 @@
     color: var(--text);
     font-family: 'Inter', 'Noto Sans Telugu', ui-sans-serif, system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Gentle breathing animation for the full-screen waveform background */
+@keyframes wfBreathe {
+  0%,
+  100% {
+    transform: scaleY(0.92);
+    opacity: 0.88;
+  }
+  50% {
+    transform: scaleY(1.06);
+    opacity: 1;
+  }
+}
+
+.wf-bar {
+  animation: wfBreathe 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-bar {
+    animation: none;
   }
 }
 
