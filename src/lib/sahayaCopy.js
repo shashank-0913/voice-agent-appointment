@@ -149,9 +149,6 @@ export const SAHAYA_TEXT = {
     eligibleBadge: 'అర్హులు',
     appliedBadge: 'స్లాట్ బుక్ అయింది',
     docsButton: 'అవసరమైన పత్రాలు',
-    missingPrefix: 'మీరు సంవత్సరానికి',
-    missingSuffix: 'కోల్పోయే అవకాశం ఉంది',
-    allAppliedMsg: 'అభినందనలు! అన్ని అర్హత గల పథకాలకు దరఖాస్తు ప్రారంభమైంది.',
     talkToOfficer: 'అధికారితో మాట్లాడండి',
     sendSummary: 'SMS ద్వారా సారాంశం పంపండి',
     sendingSummary: 'పంపుతున్నాను...',
@@ -177,9 +174,6 @@ export const SAHAYA_TEXT = {
     eligibleBadge: 'Eligible',
     appliedBadge: 'Slot Booked',
     docsButton: 'Documents needed',
-    missingPrefix: 'You may be missing',
-    missingSuffix: 'per year',
-    allAppliedMsg: 'Great! You have started applications for all eligible schemes.',
     talkToOfficer: 'Talk to an officer',
     sendSummary: 'Send summary by SMS',
     sendingSummary: 'Sending...',
@@ -205,9 +199,6 @@ export const SAHAYA_TEXT = {
     eligibleBadge: 'Eligible',
     appliedBadge: 'Slot Booked',
     docsButton: 'Documents needed',
-    missingPrefix: 'You may be missing',
-    missingSuffix: 'per year',
-    allAppliedMsg: 'Super! Anni eligible schemes ki slot booking start ayyindi.',
     talkToOfficer: 'Talk to an officer',
     sendSummary: 'Send summary by SMS',
     sendingSummary: 'Sending...',
@@ -215,7 +206,3 @@ export const SAHAYA_TEXT = {
     switchPortal: 'Switch Portal',
   },
 };
-
-export function formatINR(amount) {
-  return `₹${Number(amount || 0).toLocaleString('en-IN')}`;
-}

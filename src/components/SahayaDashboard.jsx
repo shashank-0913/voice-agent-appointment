@@ -15,7 +15,7 @@ import {
 import { ScamAlertBanner } from './ScamAlertBanner';
 import { SahayaDocumentsModal } from './SahayaDocumentsModal';
 import { TalkToOfficerModal } from './TalkToOfficerModal';
-import { SAHAYA_SCHEMES, SAHAYA_TEXT, formatINR } from '../lib/sahayaCopy';
+import { SAHAYA_SCHEMES, SAHAYA_TEXT } from '../lib/sahayaCopy';
 
 const FONT_SCALES = [
   { id: 'normal', label: 'A±', className: 'text-[100%]' },
@@ -157,35 +157,6 @@ function SchemeAvatar({ kind }) {
   );
 }
 
-/* Warm illustrated golden money bag with ₹ */
-function MoneyBagIcon() {
-  return (
-    <div className="relative flex h-11 w-11 shrink-0 items-center justify-center">
-      <SparkRays className="absolute -left-3 -top-1 h-5 w-5 -rotate-45" />
-      <svg viewBox="0 0 48 48" className="h-10 w-10" aria-hidden="true">
-        <path d="M18 10h12l-2 6H20l-2-6z" fill="#F59E0B" />
-        <path
-          d="M19 16c-7 4-11 10-11 17 0 6 6 10 16 10s16-4 16-10c0-7-4-13-11-17H19z"
-          fill="#FBBF24"
-          stroke="#D97706"
-          strokeWidth="1.5"
-        />
-        <text
-          x="24"
-          y="35"
-          textAnchor="middle"
-          fontSize="16"
-          fontWeight="800"
-          fill="#78350F"
-          fontFamily="Inter, sans-serif"
-        >
-          ₹
-        </text>
-      </svg>
-    </div>
-  );
-}
-
 /* Subtle faded Andhra Pradesh map silhouette */
 function AndhraMapSilhouette() {
   return (
@@ -287,15 +258,6 @@ export function SahayaDashboard({
     return codes;
   }, [dashboardState.office_appointments]);
 
-  const missingAnnualTotal = useMemo(
-    () =>
-      SAHAYA_SCHEMES.reduce(
-        (sum, scheme) => (appliedSchemeCodes.has(scheme.code) ? sum : sum + scheme.annualAmount),
-        0
-      ),
-    [appliedSchemeCodes]
-  );
-
   const currentStep = useMemo(() => {
     if (appliedSchemeCodes.size > 0 || (dashboardState.office_appointments || []).length > 0) {
       return 4;
@@ -350,7 +312,6 @@ export function SahayaDashboard({
     const res = await onSendSummary({
       phone: session?.phone || '',
       language,
-      missingTotal: missingAnnualTotal,
       schemes: unapplied.map((s) => ({
         title: s.title.en,
         amountLabel: s.amountLabel.en,
@@ -711,26 +672,8 @@ export function SahayaDashboard({
           </div>
         </section>
 
-        {/* 5. BENEFIT HIGHLIGHT BANNER */}
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-[#BBF7D0] bg-[#ECFDF5] px-5 py-3 text-center">
-            <MoneyBagIcon />
-            <p className="text-base sm:text-xl font-extrabold text-[#0F172A]">
-              {missingAnnualTotal > 0 ? (
-                <>
-                  {t.missingPrefix}{' '}
-                  <span className="text-2xl sm:text-[26px] text-[#15803D]">
-                    {formatINR(missingAnnualTotal)}
-                  </span>{' '}
-                  <span className="font-bold text-[#1E293B]">{t.missingSuffix}</span>
-                </>
-              ) : (
-                <span className="text-emerald-800">{t.allAppliedMsg}</span>
-              )}
-            </p>
-          </div>
-
-          {/* Bottom Centered Pill Button Pair */}
+        {/* BOTTOM ACTION BAR */}
+        <section className="pt-2">
           <div className="flex flex-wrap items-center justify-center gap-3.5">
             <button
               type="button"

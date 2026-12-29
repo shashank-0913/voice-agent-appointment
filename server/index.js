@@ -212,7 +212,9 @@ app.post('/api/citizen/send-summary', async (req, res) => {
   const bodyText =
     `Sahayak AI / Sahaya Welfare Summary (${language.toUpperCase()}):\n` +
     `${schemeList}\n\n` +
-    `Estimated annual benefits (prototype): ₹${Number(missingTotal || 0).toLocaleString('en-IN')}\n` +
+    (Number(missingTotal) > 0
+      ? `Estimated annual benefits (prototype): ₹${Number(missingTotal).toLocaleString('en-IN')}\n`
+      : '') +
     `Visit your nearest Grama/Ward Sachivalayam or MeeSeva with Aadhaar & Rice Card for official verification.`;
 
   console.log(`[SUMMARY] -> ${phone || 'no-phone'}\n${bodyText}`);
