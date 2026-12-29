@@ -97,7 +97,7 @@ function deriveApplicationDetails(
     'సహాయం',
   ].some((keyword) => text.includes(keyword));
 
-  if (wantsToApply && scheme_status === 'ACCEPTED') {
+  if (wantsToApply && scheme_status !== 'REJECTED') {
     const code = Math.floor(1000 + Math.random() * 9000);
     return {
       application_requested: true,
