@@ -92,7 +92,7 @@ export function TranscriptDrawer({ open, messages, onClose, onClear }) {
                 }`}
               >
                 <div className="mb-1 flex items-center gap-2 text-[10px] uppercase tracking-wider text-[var(--text-subtle)]">
-                  <span className="font-semibold">{isAgent ? 'Clara' : 'Caller'}</span>
+                  <span className="font-semibold">{isAgent ? 'Sahayak AI' : 'Citizen'}</span>
                   <span>{formatTime(msg.timestamp)}</span>
                 </div>
                 <div

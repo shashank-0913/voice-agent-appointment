@@ -1,355 +1,418 @@
-/**
- * Local mock/demo fallback engine so the UI remains 100% functional even when
- * deployed as a static demo without a running Express backend or ElevenLabs credits.
- */
+import { TOOL_AGENT_MAP } from '../config/agent';
 
-const WEEKLY_HOURS = {
-  monday: { open: '09:00', close: '19:00', label: '9:00 AM – 7:00 PM' },
-  tuesday: { open: '09:00', close: '19:00', label: '9:00 AM – 7:00 PM' },
-  wednesday: { open: '09:00', close: '19:00', label: '9:00 AM – 7:00 PM' },
-  thursday: { open: '09:00', close: '20:00', label: '9:00 AM – 8:00 PM' },
-  friday: { open: '09:00', close: '18:00', label: '9:00 AM – 6:00 PM' },
-  saturday: { open: '10:00', close: '16:00', label: '10:00 AM – 4:00 PM' },
-  sunday: { closed: true, label: 'Closed' },
+const SCHEME_CATALOG = {
+  NTR_BHAROSA: {
+    name: 'NTR Bharosa Pension Scheme',
+    department: 'Department of Rural Development / SERP (AP)',
+    docs: [
+      'Aadhaar Card (applicant)',
+      'Rice Card / Ration Card',
+      'Age proof (60+) OR Death Certificate (Widow) OR SADAREM Certificate',
+      'Bank Passbook copy (Aadhaar-linked account)',
+      'Recent passport-size photograph',
+    ],
+  },
+  SADAREM: {
+    name: 'SADAREM Disability Certificate',
+    department: 'Welfare of Differently Abled, Transgender & Senior Citizens',
+    docs: [
+      'Aadhaar Card (applicant)',
+      'Ration Card / Rice Card',
+      'Medical records / doctor prescription',
+      'Two passport-size photographs',
+      'Assessment slot acknowledgment',
+    ],
+  },
+  PMMVY: {
+    name: 'Pradhan Mantri Matru Vandana Yojana (PMMVY)',
+    department: 'Women Development & Child Welfare',
+    docs: [
+      'MCP (Mother & Child Protection) Card',
+      'Aadhaar Card (mother)',
+      'Aadhaar Card (husband, if applicable)',
+      'Aadhaar-linked Bank / Post Office Passbook',
+      'Ration Card / Rice Card',
+    ],
+  },
+  THALLIKI_VANDANAM: {
+    name: 'Thalliki Vandanam',
+    department: 'Department of School Education (AP)',
+    docs: [
+      'Student Aadhaar Card',
+      'Mother / Guardian Aadhaar Card',
+      'School Study / Bonafide Certificate',
+      'Rice Card / Ration Card',
+      'Mother / Guardian Aadhaar-linked Bank Passbook',
+    ],
+  },
 };
 
-const SERVICES = [
-  { name: 'Initial Consultation', durationMinutes: 30, price: '$85' },
-  { name: 'Deep Recovery Therapy', durationMinutes: 60, price: '$145' },
-  { name: 'Preventive Checkup', durationMinutes: 45, price: '$110' },
-  { name: 'Signature Renewal Session', durationMinutes: 60, price: '$160' },
+const OFFICES = [
+  {
+    office_type: 'MeeSeva',
+    office_name: 'MeeSeva Center — MVP Colony',
+    address: 'Sector 4, Main Road, MVP Colony, Visakhapatnam 530017',
+    maps_url: 'https://maps.google.com/?q=MVP+Colony+Visakhapatnam',
+    defaultSlots: ['10:00 AM', '11:00 AM', '12:30 PM', '02:30 PM', '04:00 PM'],
+  },
+  {
+    office_type: 'Grama/Ward Sachivalayam',
+    office_name: 'Ward Sachivalayam #42 — Seethammadhara',
+    address: 'Near Rythu Bazaar, Seethammadhara, Visakhapatnam 530013',
+    maps_url: 'https://maps.google.com/?q=Seethammadhara+Visakhapatnam',
+    defaultSlots: ['10:30 AM', '11:30 AM', '02:00 PM', '03:30 PM', '04:30 PM'],
+  },
+  {
+    office_type: 'MRO',
+    office_name: 'MRO (Tahsildar) Office — Visakhapatnam Urban',
+    address: 'Collectorate Road, Maharani Peta, Visakhapatnam 530002',
+    maps_url: 'https://maps.google.com/?q=Maharani+Peta+Visakhapatnam',
+    defaultSlots: ['11:00 AM', '12:00 PM', '02:30 PM', '03:45 PM'],
+  },
 ];
 
-const DEFAULT_SLOTS = ['09:30 AM', '10:30 AM', '12:00 PM', '02:00 PM', '03:30 PM', '04:45 PM'];
-const SATURDAY_SLOTS = ['10:30 AM', '11:30 AM', '01:00 PM', '02:30 PM'];
-
-export function getNextOpenDateISO() {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  if (d.getDay() === 0) d.setDate(d.getDate() + 1);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-export function getNextOpenDayLabel() {
-  const iso = getNextOpenDateISO();
-  const parsed = new Date(`${iso}T12:00:00`);
-  return parsed.toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
-function makeCode() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let out = '';
-  for (let i = 0; i < 4; i += 1) {
-    out += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return `APT-${out}`;
-}
-
-function makeLocalId(prefix) {
+function makeId(prefix) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function normalizeTime(value) {
-  return String(value || '').trim().replace(/\s+/g, ' ').toUpperCase();
+function makeShyBookingId() {
+  return `SHY-${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
-const TOOL_AGENT_MAP = {
-  get_business_timings: 'Receptionist Agent',
-  check_available_slots: 'Scheduler Agent',
-  book_appointment: 'Scheduler Agent',
-  cancel_booking: 'Scheduler Agent',
-  collect_feedback: 'Feedback Agent',
-  transfer_to_human: 'Receptionist Agent',
-};
+export function runLocalFallbackTool({
+  toolName,
+  args = {},
+  currentState,
+  source = 'demo-local',
+}) {
+  const next = {
+    scam_alerts: [...(currentState.scam_alerts || [])],
+    eligibility_checks: [...(currentState.eligibility_checks || [])],
+    citizens: [...(currentState.citizens || [])],
+    households: [...(currentState.households || [])],
+    grievances: [...(currentState.grievances || [])],
+    office_appointments: [...(currentState.office_appointments || [])],
+    activity: [...(currentState.activity || [])],
+  };
 
-export function getAgentForTool(toolName) {
-  return TOOL_AGENT_MAP[toolName] || 'Receptionist Agent';
-}
-
-export function runLocalFallbackTool({ toolName, tool, args = {}, currentState, source = 'demo-fallback' }) {
-  const resolvedTool = toolName || tool;
-  const nextBookings = [...(currentState.bookings || [])];
-  const nextFeedback = [...(currentState.feedback || [])];
-  const nextActivity = [...(currentState.activity || [])];
   let result;
 
-  if (resolvedTool === 'get_business_timings') {
-    const requestedDay = typeof args.day === 'string' ? args.day.trim().toLowerCase() : '';
-    const todayName = new Date().toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
-    const resolvedDay = requestedDay === 'today' ? todayName : requestedDay;
-
-    if (resolvedDay && WEEKLY_HOURS[resolvedDay]) {
-      const info = WEEKLY_HOURS[resolvedDay];
-      result = {
-        businessName: 'Aura Wellness Studio',
-        address: '418 Mercer St, Suite 3B, New York, NY 10012',
-        phone: '+1 (212) 555-0194',
-        timezone: 'America/New_York',
-        day: resolvedDay,
-        hours: info.label,
-        isClosed: Boolean(info.closed),
-        services: SERVICES,
-        summary: info.closed
-          ? `Aura Wellness Studio is closed on ${resolvedDay}.`
-          : `Aura Wellness Studio is open ${info.label} on ${resolvedDay} (America/New_York).`,
-      };
-    } else {
-      result = {
-        businessName: 'Aura Wellness Studio',
-        address: '418 Mercer St, Suite 3B, New York, NY 10012',
-        phone: '+1 (212) 555-0194',
-        timezone: 'America/New_York',
-        weeklyHours: WEEKLY_HOURS,
-        services: SERVICES,
-        summary: 'Open Mon–Wed 9 AM–7 PM, Thu 9 AM–8 PM, Fri 9 AM–6 PM, Sat 10 AM–4 PM. Closed Sundays.',
-      };
+  if (toolName === 'check_scheme_eligibility') {
+    const fullName = args.full_name || 'Lakshmi Devi';
+    const age = Number(args.age || 0);
+    const cat = String(args.category || '').toLowerCase();
+    const matchedCodes = [];
+    if (age >= 60 || cat.includes('widow') || cat.includes('disab') || args.is_widow || args.has_disability) {
+      matchedCodes.push('NTR_BHAROSA');
     }
-  } else if (resolvedTool === 'check_available_slots') {
-    const date = args.date || getNextOpenDateISO();
-    const service = args.service || 'Initial Consultation';
-    const dayName = new Date(`${date}T12:00:00`)
-      .toLocaleDateString('en-US', { weekday: 'long' })
-      .toLowerCase();
-    const pool = dayName === 'saturday' ? SATURDAY_SLOTS : DEFAULT_SLOTS;
-    const booked = new Set(
-      nextBookings.filter((b) => b.date === date).map((b) => normalizeTime(b.time))
-    );
-    const availableSlots =
-      dayName === 'sunday' ? [] : pool.filter((s) => !booked.has(normalizeTime(s)));
+    if (cat.includes('disab') || args.has_disability) matchedCodes.push('SADAREM');
+    if (cat.includes('pregnan') || cat.includes('lactat') || args.is_pregnant || args.is_lactating) {
+      matchedCodes.push('PMMVY');
+    }
+    if (cat.includes('school') || cat.includes('child') || args.has_school_child) {
+      matchedCodes.push('THALLIKI_VANDANAM');
+    }
+    if (!matchedCodes.length) matchedCodes.push('NTR_BHAROSA');
+
+    const hhId = makeId('hh');
+    const citId = makeId('cit');
+    next.households.unshift({
+      id: hhId,
+      head_name: fullName,
+      village_or_ward: args.village_or_ward || 'Seethammadhara',
+      district: args.district || 'Visakhapatnam',
+      family_alert_phone: args.family_alert_phone || args.phone || null,
+      created_at: new Date().toISOString(),
+    });
+    next.citizens.unshift({
+      id: citId,
+      household_id: hhId,
+      full_name: fullName,
+      age: age || null,
+      gender: args.gender || null,
+      category: args.category || null,
+      phone: args.phone || null,
+      created_at: new Date().toISOString(),
+    });
+
+    const checks = matchedCodes.map((code) => {
+      const s = SCHEME_CATALOG[code];
+      const row = {
+        id: makeId('elig'),
+        citizen_id: citId,
+        citizen_name: fullName,
+        citizen_age: age || null,
+        citizen_category: args.category || null,
+        village_or_ward: args.village_or_ward || 'Seethammadhara',
+        district: args.district || 'Visakhapatnam',
+        scheme_code: code,
+        scheme_name: s.name,
+        department: s.department,
+        eligible: true,
+        matched_reason: `Matched ${s.name} based on caller profile`,
+        missing_docs: s.docs,
+        required_docs: s.docs,
+        created_at: new Date().toISOString(),
+        prototype: true,
+      };
+      next.eligibility_checks.unshift(row);
+      return row;
+    });
 
     result = {
-      date,
-      day: dayName,
-      service,
-      closed: dayName === 'sunday',
-      availableSlots,
-      summary: availableSlots.length
-        ? `${availableSlots.length} slots open for ${service} on ${date}: ${availableSlots.join(', ')}.`
-        : `No slots remain on ${date}.`,
+      prototype: true,
+      storage: 'memory',
+      checks,
+      matchedSchemes: checks,
+      summary: `${fullName} matched ${checks.length} scheme(s): ${checks.map((c) => c.scheme_name).join(', ')}. Carry listed documents to verify officially.`,
     };
-  } else if (resolvedTool === 'book_appointment') {
-    const date = args.date || getNextOpenDateISO();
-    const time = normalizeTime(args.time || '10:30 AM');
-    const booking = {
-      id: makeLocalId('bk'),
-      confirmationCode: makeCode(),
-      customerName: args.customerName || 'Guest Caller',
-      service: args.service || 'Initial Consultation',
-      date,
-      time,
-      phone: args.phone || 'Not provided',
-      notes: args.notes || '',
-      status: 'confirmed',
-      createdAt: new Date().toISOString(),
+  } else if (toolName === 'draft_rejection_grievance') {
+    const grievance = {
+      id: makeId('grv'),
+      citizen_name: args.citizen_name || 'Lakshmi Devi',
+      scheme_name: args.scheme_name || 'NTR Bharosa Pension Scheme',
+      rejection_reason: args.rejection_reason || 'Aadhaar name mismatch on Rice Card',
+      draft_text: `To: The Welfare Officer, Grama/Ward Sachivalayam\nSubject: Re-verification request for ${args.scheme_name || 'NTR Bharosa Pension Scheme'}\n\nRespected Sir/Madam,\nI, ${args.citizen_name || 'Lakshmi Devi'}, request a review of my rejected application (${args.rejection_reason || 'Aadhaar name mismatch'}). I am ready to submit corrected Aadhaar and Rice Card copies.\n\n[Drafted by Sahayak AI — Simulated / Prototype, Pending Officer Review]`,
+      status: 'Pending Officer Review',
+      created_at: new Date().toISOString(),
+      prototype: true,
     };
-    nextBookings.unshift(booking);
+    next.grievances.unshift(grievance);
     result = {
-      confirmed: true,
-      booking,
-      summary: `Booked ${booking.service} for ${booking.customerName} on ${date} at ${time}. Confirmation code: ${booking.confirmationCode}.`,
+      prototype: true,
+      storage: 'memory',
+      grievance,
+      status: 'Pending Officer Review',
+      summary: `Drafted grievance for ${grievance.citizen_name} (${grievance.scheme_name}) — Pending Officer Review.`,
     };
-  } else if (resolvedTool === 'collect_feedback') {
-    const entry = {
-      id: makeLocalId('fb'),
-      customerName: args.customerName || 'Caller',
-      rating: Math.max(1, Math.min(5, Math.round(Number(args.rating) || 5))),
-      comment: args.comment || 'Great experience!',
-      createdAt: new Date().toISOString(),
-    };
-    nextFeedback.unshift(entry);
+  } else if (toolName === 'check_available_slots') {
+    const q = String(args.office_type || '').toLowerCase();
+    const matched =
+      OFFICES.find((o) => q && o.office_type.toLowerCase().includes(q.replace(/\s+/g, ''))) ||
+      OFFICES[1];
     result = {
-      recorded: true,
-      feedback: entry,
-      summary: `Thank you, ${entry.customerName}. Recorded ${entry.rating}/5 feedback.`,
+      prototype: true,
+      storage: 'memory',
+      office_type: matched.office_type,
+      office_name: matched.office_name,
+      availableSlots: matched.defaultSlots,
+      offices: OFFICES,
+      summary: `${matched.defaultSlots.length} prototype slots open at ${matched.office_name}.`,
     };
-  } else if (resolvedTool === 'transfer_to_human') {
-    const phone = '+919390836669';
-    const whatsappUrl = 'https://wa.me/919390836669';
-    const reason = String(args.reason || '').trim();
-    const customerName = String(args.customerName || args.name || '').trim();
+  } else if (toolName === 'book_office_slot') {
+    const bookingId = makeShyBookingId();
+    const office =
+      OFFICES.find((o) =>
+        String(args.office_type || '').toLowerCase().includes('meeseva')
+          ? o.office_type === 'MeeSeva'
+          : String(args.office_type || '').toLowerCase().includes('mro')
+          ? o.office_type === 'MRO'
+          : o.office_type.includes('Sachivalayam')
+      ) || OFFICES[1];
+    const appointment = {
+      id: makeId('appt'),
+      booking_id: bookingId,
+      citizen_name: args.citizen_name || 'Lakshmi Devi',
+      phone: args.phone || '+919390836669',
+      office_type: office.office_type,
+      office_name: args.office_name || office.office_name,
+      service_type: args.service_type || 'NTR Bharosa Pension Application',
+      slot_time: args.slot_time || '10:30 AM',
+      status: 'Simulated / Prototype — awaiting official submission',
+      whatsapp_sent: false,
+      address: office.address,
+      maps_url: office.maps_url,
+      created_at: new Date().toISOString(),
+      prototype: true,
+    };
+    next.office_appointments.unshift(appointment);
     result = {
-      transferred: true,
-      phone,
-      whatsapp_url: whatsappUrl,
-      ...(customerName ? { customerName } : {}),
-      ...(reason ? { reason } : {}),
-      summary: `Connecting you to human support. You can call ${phone} or chat with our team on WhatsApp.`,
+      prototype: true,
+      storage: 'memory',
+      booking_id: bookingId,
+      appointment,
+      whatsapp_sent: false,
+      summary: `Prototype booking ${bookingId} created at ${appointment.office_name} (${appointment.slot_time}).`,
+    };
+  } else if (toolName === 'trigger_scam_alert') {
+    const alert = {
+      id: makeId('scam'),
+      caller_name: args.caller_name || 'Surya Rao',
+      family_phone: args.family_phone || '+919390836669',
+      scam_summary:
+        args.scam_summary ||
+        'Unknown caller demanded OTP and ₹500 fee claiming pension KYC freeze.',
+      risk_level: 'HIGH',
+      whatsapp_alert_sent: false,
+      created_at: new Date().toISOString(),
+      prototype: true,
+    };
+    next.scam_alerts.unshift(alert);
+    result = {
+      prototype: true,
+      storage: 'memory',
+      risk_level: 'HIGH',
+      alert,
+      whatsapp_alert_sent: false,
+      summary: `HIGH-RISK scam alert logged for ${alert.caller_name}. Do NOT share OTP or money.`,
     };
   } else {
-    throw new Error(`Unsupported tool "${resolvedTool}"`);
+    throw new Error(`Unsupported tool "${toolName}"`);
   }
 
   const log = {
-    id: makeLocalId('act'),
-    agent: getAgentForTool(resolvedTool),
-    toolName: resolvedTool,
-    tool: resolvedTool,
+    id: makeId('act'),
+    agent: TOOL_AGENT_MAP[toolName] || 'Eligibility Agent',
+    toolName,
+    tool: toolName,
     status: 'success',
     source,
     timestamp: new Date().toISOString(),
-    durationMs: Math.floor(18 + Math.random() * 24),
+    durationMs: Math.floor(20 + Math.random() * 25),
     args,
     result,
   };
-  nextActivity.unshift(log);
+  next.activity.unshift(log);
 
   return {
     ok: true,
     ...log,
     log,
     activity: log,
-    state: {
-      bookings: nextBookings,
-      feedback: nextFeedback,
-      activity: nextActivity,
-    },
+    state: next,
     offlineFallback: true,
   };
 }
 
-const SAMPLE_CALLERS = [
-  { name: 'Maya Lin', phone: '+1 (212) 555-0148', service: 'Deep Recovery Therapy', notes: 'Prefers a quiet room', comment: 'Super quick and calm booking experience — Clara felt genuinely helpful.' },
-  { name: 'Daniel Brooks', phone: '+1 (646) 555-0182', service: 'Initial Consultation', notes: 'First-time visitor', comment: 'Loved how effortlessly she checked open times and confirmed my slot.' },
-  { name: 'Sofia Patel', phone: '+1 (917) 555-0126', service: 'Signature Renewal Session', notes: 'Returning member', comment: 'Clear, polite, and zero hold time. Five stars.' },
-  { name: 'Ethan Morales', phone: '+1 (212) 555-0173', service: 'Preventive Checkup', notes: 'Morning preferred', comment: 'Fast, accurate answers about hours and availability.' },
-];
-
-export function buildSimulationScript(runIndex = 0) {
-  const caller = SAMPLE_CALLERS[runIndex % SAMPLE_CALLERS.length];
-  const date = getNextOpenDateISO();
-  const dayLabel = getNextOpenDayLabel();
-
-  return {
-    caller,
-    date,
-    dayLabel,
-    steps: [
-      {
-        type: 'say',
-        role: 'agent',
-        orbState: 'speaking',
-        text: 'Hello! Thanks for calling. I can help you with our timings, booking an appointment, or taking feedback. How can I help today?',
-        delayMs: 950,
+export function buildSahayakSimulationScript() {
+  return [
+    {
+      type: 'say',
+      role: 'agent',
+      orbState: 'speaking',
+      text: 'Namaskaram! Nenu Sahayak AI. Meeku schemes eligibility, slot booking, grievance draft, ledha scam help kavala?',
+      delayMs: 900,
+    },
+    {
+      type: 'say',
+      role: 'user',
+      orbState: 'listening',
+      text: 'Na peru Lakshmi Devi, vayasu 64, vidhava. Na manumaralu school ki veltundi. E schemes vastayi?',
+      delayMs: 950,
+    },
+    {
+      type: 'tool',
+      toolName: 'check_scheme_eligibility',
+      args: {
+        full_name: 'Lakshmi Devi',
+        age: 64,
+        gender: 'female',
+        category: 'widow, senior',
+        has_school_child: true,
+        phone: '9390836669',
+        village_or_ward: 'Seethammadhara Ward #42',
+        district: 'Visakhapatnam',
+        available_docs: ['Aadhaar Card'],
       },
-      {
-        type: 'say',
-        role: 'user',
-        orbState: 'listening',
-        text: 'Hey Clara, what are your hours this week?',
-        delayMs: 900,
+      targetTab: 'welfare',
+      delayMs: 850,
+    },
+    {
+      type: 'say',
+      role: 'agent',
+      orbState: 'speaking',
+      text: 'Meeru NTR Bharosa mariyu Thalliki Vandanam ki eligible! Official documents list dashboard lo save chesanu.',
+      delayMs: 1000,
+    },
+    {
+      type: 'say',
+      role: 'user',
+      orbState: 'listening',
+      text: 'Na patha pension application Aadhaar name mismatch valla reject ayyindi.',
+      delayMs: 900,
+    },
+    {
+      type: 'tool',
+      toolName: 'draft_rejection_grievance',
+      args: {
+        citizen_name: 'Lakshmi Devi',
+        scheme_name: 'NTR Bharosa Pension Scheme',
+        rejection_reason: 'Aadhaar and Rice Card name spelling mismatch',
+        notes: 'Caller ready with corrected Aadhaar copy for Ward Sachivalayam verification.',
       },
-      {
-        type: 'tool',
-        tool: 'get_business_timings',
-        args: { day: 'all' },
-        targetTab: 'activity',
-        delayMs: 650,
+      targetTab: 'grievances',
+      delayMs: 850,
+    },
+    {
+      type: 'say',
+      role: 'agent',
+      orbState: 'speaking',
+      text: 'Nenu MeeSeva / Sachivalayam review kosam plain-language grievance draft save chesanu — Pending Officer Review.',
+      delayMs: 950,
+    },
+    {
+      type: 'say',
+      role: 'user',
+      orbState: 'listening',
+      text: 'Repu Ward Sachivalayam lo appointment kavali, na number 9390836669.',
+      delayMs: 900,
+    },
+    {
+      type: 'tool',
+      toolName: 'check_available_slots',
+      args: {
+        office_type: 'Grama/Ward Sachivalayam',
+        service_type: 'NTR Bharosa Pension Application',
       },
-      {
-        type: 'say',
-        role: 'agent',
-        orbState: 'speaking',
-        text: "We're open Monday through Wednesday 9 AM to 7 PM, Thursday until 8 PM, Friday until 6 PM, and Saturday 10 to 4. We're closed Sundays.",
-        delayMs: 1100,
+      targetTab: 'slots',
+      delayMs: 750,
+    },
+    {
+      type: 'tool',
+      toolName: 'book_office_slot',
+      dynamicArgs: (ctx) => ({
+        citizen_name: 'Lakshmi Devi',
+        phone: '9390836669',
+        office_type: 'Grama/Ward Sachivalayam',
+        office_name: 'Ward Sachivalayam #42 — Seethammadhara',
+        service_type: 'NTR Bharosa Pension Application',
+        slot_time: ctx.chosenSlot || '10:30 AM',
+      }),
+      targetTab: 'slots',
+      delayMs: 850,
+    },
+    {
+      type: 'say',
+      role: 'agent',
+      orbState: 'speaking',
+      dynamicText: (ctx) =>
+        `Prototype slot booked! Mee booking ID ${ctx.bookingId || 'SHY-1042'}. WhatsApp lo pass mariyu location pin pampataniki try chesanu.`,
+      delayMs: 1050,
+    },
+    {
+      type: 'say',
+      role: 'user',
+      orbState: 'listening',
+      text: 'Inkoka call vachindi — pension freeze avutundi, OTP cheppi ₹500 pay cheyamannaru!',
+      delayMs: 950,
+    },
+    {
+      type: 'tool',
+      toolName: 'trigger_scam_alert',
+      args: {
+        caller_name: 'Lakshmi Devi',
+        family_phone: '9390836669',
+        scam_summary: 'Unknown caller threatened pension KYC freeze and demanded OTP + fee.',
       },
-      {
-        type: 'say',
-        role: 'user',
-        orbState: 'listening',
-        text: `Great — do you have any ${caller.service} slots open on ${dayLabel}?`,
-        delayMs: 950,
-      },
-      {
-        type: 'tool',
-        tool: 'check_available_slots',
-        args: { service: caller.service },
-        targetTab: 'activity',
-        delayMs: 700,
-      },
-      {
-        type: 'say',
-        role: 'agent',
-        orbState: 'speaking',
-        dynamicText: (ctx) => {
-          const slots = ctx.lastSlots || [];
-          if (!slots.length) {
-            return `It looks like we're fully booked right now. Would you like to check another day?`;
-          }
-          const preview = slots.slice(0, 3).join(', ');
-          const when = ctx.chosenDate || dayLabel;
-          return `I have ${preview} open on ${when}. Which slot works, and what name and phone number should I book it under?`;
-        },
-        delayMs: 1050,
-      },
-      {
-        type: 'say',
-        role: 'user',
-        orbState: 'listening',
-        dynamicText: (ctx) => {
-          const chosen = ctx.chosenSlot || '10:00 AM';
-          return `${chosen} works! My name is ${caller.name} and my number is ${caller.phone}.`;
-        },
-        delayMs: 900,
-      },
-      {
-        type: 'tool',
-        tool: 'book_appointment',
-        dynamicArgs: (ctx) => ({
-          customerName: caller.name,
-          slotId: ctx.chosenSlotId || undefined,
-          date: ctx.chosenDate || date,
-          time: ctx.chosenSlot || '10:00 AM',
-          service: caller.service,
-          phone: caller.phone,
-          notes: caller.notes,
-        }),
-        targetTab: 'bookings',
-        delayMs: 750,
-      },
-      {
-        type: 'say',
-        role: 'agent',
-        orbState: 'speaking',
-        dynamicText: (ctx) => {
-          const code = ctx.confirmationCode || 'APT-DEMO';
-          const slot = ctx.chosenSlot || '10:00 AM';
-          const when = ctx.chosenDate || dayLabel;
-          return `You're all set for ${caller.service} on ${when} at ${slot}. Your booking ID is ${code}. How was your call today?`;
-        },
-        delayMs: 1150,
-      },
-      {
-        type: 'say',
-        role: 'user',
-        orbState: 'listening',
-        text: `Five out of five — ${caller.comment}`,
-        delayMs: 900,
-      },
-      {
-        type: 'tool',
-        tool: 'collect_feedback',
-        args: {
-          customerName: caller.name,
-          rating: 5,
-          comment: caller.comment,
-        },
-        targetTab: 'feedback',
-        delayMs: 700,
-      },
-      {
-        type: 'say',
-        role: 'agent',
-        orbState: 'speaking',
-        text: `Thank you so much, ${caller.name}! We look forward to seeing you on ${dayLabel}. Have a wonderful day.`,
-        delayMs: 950,
-      },
-    ],
-  };
+      targetTab: 'welfare',
+      delayMs: 850,
+    },
+    {
+      type: 'say',
+      role: 'agent',
+      orbState: 'speaking',
+      text: 'Dayachesi OTP ledha dabbu evariki ivvakandi! HIGH-RISK scam alert officer dashboard lo raised ayyindi.',
+      delayMs: 1000,
+    },
+  ];
 }

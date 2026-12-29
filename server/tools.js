@@ -2,8 +2,17 @@ import crypto from 'node:crypto';
 import dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 import ws from 'ws';
-import { BUSINESS_PROFILE, getAgentForTool } from './prompts.js';
-import { mapBookingFromDb, mapFeedbackFromDb, mapSlotFromDb } from './supabase.js';
+import {
+  OFFICE_DIRECTORY,
+  PLATFORM_PROFILE,
+  SCHEME_RULES,
+  getAgentForTool,
+} from './prompts.js';
+import {
+  sendBookingPassTemplate,
+  sendLocationPinTemplate,
+  sendScamAlertTemplate,
+} from './whatsapp.js';
 
 dotenv.config();
 
@@ -29,701 +38,879 @@ const supabase = isSupabaseConfigured
     })
   : null;
 
-const DEFAULT_SLOTS = ['09:30 AM', '10:30 AM', '12:00 PM', '02:00 PM', '03:30 PM', '04:45 PM'];
-const SATURDAY_SLOTS = ['10:30 AM', '11:30 AM', '01:00 PM', '02:30 PM'];
-
-function formatLocalDate(dateObj) {
-  const year = dateObj.getFullYear();
-  const month = String(dateObj.getMonth() + 1).padStart(2, '0');
-  const day = String(dateObj.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-export function getDefaultNextOpenDate() {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  if (d.getDay() === 0) d.setDate(d.getDate() + 1);
-  return formatLocalDate(d);
-}
-
-function getDayNameFromISO(isoDate) {
-  const parsed = new Date(`${isoDate}T12:00:00`);
-  if (Number.isNaN(parsed.getTime())) return null;
-  return parsed.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
-}
-
-function generateBookingId() {
-  return `APT-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-}
+const PROTOTYPE_BOOKING_STATUS =
+  'Simulated / Prototype — awaiting official submission';
 
 function makeId(prefix) {
   return `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
 }
 
-function normalizeTime(value) {
-  return String(value || '').trim().replace(/\s+/g, ' ').toUpperCase();
+function generateBookingId() {
+  const num = crypto.randomInt(1000, 9999);
+  return `SHY-${num}`;
 }
 
-function normalizeWhatsAppPhone(rawPhone) {
-  let digits = String(rawPhone || '').replace(/\D/g, '');
-  if (!digits) return '';
-  if (digits.startsWith('00')) digits = digits.slice(2);
-  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
-  if (digits.length === 10) return `91${digits}`;
-  return digits;
+function parseBool(val) {
+  if (typeof val === 'boolean') return val;
+  const s = String(val || '').trim().toLowerCase();
+  return ['true', 'yes', '1', 'y', 'avunu'].includes(s);
 }
 
-function isConfiguredSecret(value) {
-  const trimmed = String(value || '').trim();
-  return Boolean(trimmed && !trimmed.startsWith('your_'));
-}
+function findOffice(officeType, officeName) {
+  const typeQuery = String(officeType || '').trim().toLowerCase();
+  const nameQuery = String(officeName || '').trim().toLowerCase();
 
-async function sendWhatsAppConfirmation({
-  phone,
-  customerName,
-  bookingId,
-  date,
-  time,
-  service,
-}) {
-  const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
-  const token = (process.env.WHATSAPP_TOKEN || '').trim();
-  const templateName = (process.env.WHATSAPP_TEMPLATE_NAME || 'hello_world').trim();
-  const languageCode = (process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'en_US').trim();
-
-  if (!isConfiguredSecret(phoneNumberId) || !isConfiguredSecret(token)) {
-    return {
-      whatsapp_sent: false,
-      whatsapp_error: {
-        message: 'WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_TOKEN is not configured.',
-      },
-    };
+  if (nameQuery) {
+    const byName = OFFICE_DIRECTORY.find((o) =>
+      o.office_name.toLowerCase().includes(nameQuery)
+    );
+    if (byName) return byName;
   }
 
-  const to = normalizeWhatsAppPhone(phone);
-  if (!to || to.length < 10) {
-    return {
-      whatsapp_sent: false,
-      whatsapp_to: to || null,
-      whatsapp_error: {
-        message: 'Invalid phone number for WhatsApp confirmation.',
-      },
-    };
-  }
-
-  const url = `https://graph.facebook.com/v25.0/${phoneNumberId}/messages`;
-  const templatePayload =
-    templateName === 'hello_world'
-      ? {
-          name: 'hello_world',
-          language: { code: languageCode },
-        }
-      : {
-          name: templateName,
-          language: { code: languageCode },
-          components: [
-            {
-              type: 'body',
-              parameters: [
-                { type: 'text', text: customerName },
-                { type: 'text', text: bookingId },
-                { type: 'text', text: date },
-                { type: 'text', text: time },
-                { type: 'text', text: service },
-              ],
-            },
-          ],
-        };
-
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        to,
-        type: 'template',
-        template: templatePayload,
-      }),
+  if (typeQuery) {
+    const byType = OFFICE_DIRECTORY.find((o) => {
+      const t = o.office_type.toLowerCase();
+      if (typeQuery.includes('meeseva') || typeQuery.includes('mee seva')) {
+        return t.includes('meeseva');
+      }
+      if (
+        typeQuery.includes('sachivalayam') ||
+        typeQuery.includes('grama') ||
+        typeQuery.includes('ward')
+      ) {
+        return t.includes('sachivalayam');
+      }
+      if (typeQuery.includes('mro') || typeQuery.includes('tahsildar')) {
+        return t.includes('mro');
+      }
+      return t.includes(typeQuery);
     });
-
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      return {
-        whatsapp_sent: false,
-        whatsapp_to: to,
-        whatsapp_template: templateName,
-        whatsapp_status: response.status,
-        whatsapp_error: data?.error || data || { message: `Meta API returned ${response.status}` },
-      };
-    }
-
-    return {
-      whatsapp_sent: true,
-      whatsapp_to: to,
-      whatsapp_template: templateName,
-      whatsapp_message_id: data?.messages?.[0]?.id || null,
-    };
-  } catch (err) {
-    return {
-      whatsapp_sent: false,
-      whatsapp_to: to,
-      whatsapp_template: templateName,
-      whatsapp_error: {
-        message: err?.message || 'Failed to reach Meta WhatsApp Cloud API.',
-      },
-    };
+    if (byType) return byType;
   }
+
+  return OFFICE_DIRECTORY[1]; // Default: Grama/Ward Sachivalayam
 }
 
-function getFallbackSlotsForDate(date) {
-  const dayName = getDayNameFromISO(date);
-  if (!dayName) return { dayName: 'unknown', closed: false, allSlots: DEFAULT_SLOTS };
-  const schedule = BUSINESS_PROFILE.weeklyHours[dayName];
-  if (schedule?.closed) return { dayName, closed: true, allSlots: [] };
-  if (dayName === 'saturday') return { dayName, closed: false, allSlots: SATURDAY_SLOTS };
-  return { dayName, closed: false, allSlots: DEFAULT_SLOTS };
+function normalizeDocList(raw) {
+  if (Array.isArray(raw)) {
+    return raw.map((d) => String(d).trim()).filter(Boolean);
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    return raw
+      .split(',')
+      .map((d) => d.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function computeMissingDocs(requiredDocs, availableDocs) {
+  if (!availableDocs.length) return [...requiredDocs];
+  const lowerAvail = availableDocs.map((d) => d.toLowerCase());
+  return requiredDocs.filter((reqDoc) => {
+    const reqLower = reqDoc.toLowerCase();
+    return !lowerAvail.some(
+      (have) =>
+        reqLower.includes(have) ||
+        (have.includes('aadhaar') && reqLower.includes('aadhaar')) ||
+        (have.includes('ration') && reqLower.includes('rice')) ||
+        (have.includes('rice') && reqLower.includes('rice')) ||
+        (have.includes('passbook') && reqLower.includes('passbook')) ||
+        (have.includes('mcp') && reqLower.includes('mcp')) ||
+        (have.includes('sadarem') && reqLower.includes('sadarem'))
+    );
+  });
 }
 
 /**
- * In-memory mock fallback store used when SUPABASE_URL or
- * SUPABASE_SERVICE_ROLE_KEY is missing (or unreachable).
- * Activity logs are always kept in memory for the dashboard feed.
+ * Deterministic rule engine for Sahayak AI welfare eligibility.
+ * ZERO invented rupee amounts — matches schemes + exact document checklists only.
+ */
+function evaluateEligibilityRules(args = {}) {
+  const age = Number(args.age ?? 0);
+  const gender = String(args.gender || '').trim().toLowerCase();
+  const category = String(args.category || '').trim().toLowerCase();
+  const availableDocs = normalizeDocList(args.available_docs || args.documents);
+
+  const isSenior =
+    (Number.isFinite(age) && age >= 60) ||
+    category.includes('senior') ||
+    category.includes('old age') ||
+    category.includes('elderly') ||
+    parseBool(args.is_senior);
+
+  const isWidow =
+    category.includes('widow') ||
+    category.includes('vithantu') ||
+    parseBool(args.is_widow);
+
+  const hasDisability =
+    category.includes('disab') ||
+    category.includes('pwd') ||
+    category.includes('divyang') ||
+    category.includes('sadarem') ||
+    category.includes('handicap') ||
+    parseBool(args.has_disability);
+
+  const isPregnant =
+    category.includes('pregnant') ||
+    category.includes('pregnancy') ||
+    category.includes('garbhini') ||
+    parseBool(args.is_pregnant);
+
+  const isLactating =
+    category.includes('lactat') ||
+    category.includes('maternity') ||
+    category.includes('new mother') ||
+    parseBool(args.is_lactating);
+
+  const hasSchoolChild =
+    category.includes('school') ||
+    category.includes('student') ||
+    category.includes('child') ||
+    category.includes('guardian') ||
+    parseBool(args.has_school_child) ||
+    parseBool(args.school_going_child) ||
+    Number(args.school_children_count || args.num_children || 0) > 0;
+
+  const matches = [];
+
+  // 1. NTR Bharosa (Senior citizen 60+ / Widow / Disability)
+  if (isSenior || isWidow || hasDisability) {
+    const reasons = [];
+    if (isSenior) reasons.push(`Senior citizen (${age >= 60 ? `age ${age}` : '60+'})`);
+    if (isWidow) reasons.push('Widow category');
+    if (hasDisability) reasons.push('Person with disability');
+    const rule = SCHEME_RULES.NTR_BHAROSA;
+    matches.push({
+      scheme_code: rule.code,
+      name: rule.name,
+      department: rule.department,
+      eligible: true,
+      matched_reason: reasons.join(' + '),
+      required_docs: rule.required_docs,
+      missing_docs: computeMissingDocs(rule.required_docs, availableDocs),
+      source_note: rule.source_note,
+    });
+  }
+
+  // 2. SADAREM (Disability certificate)
+  if (hasDisability) {
+    const rule = SCHEME_RULES.SADAREM;
+    matches.push({
+      scheme_code: rule.code,
+      name: rule.name,
+      department: rule.department,
+      eligible: true,
+      matched_reason: 'Disability reported — eligible for SADAREM medical board assessment & certificate',
+      required_docs: rule.required_docs,
+      missing_docs: computeMissingDocs(rule.required_docs, availableDocs),
+      source_note: rule.source_note,
+    });
+  }
+
+  // 3. PMMVY (Pregnant / Lactating mother)
+  if ((isPregnant || isLactating) && gender !== 'male') {
+    const rule = SCHEME_RULES.PMMVY;
+    matches.push({
+      scheme_code: rule.code,
+      name: rule.name,
+      department: rule.department,
+      eligible: true,
+      matched_reason: isPregnant
+        ? 'Pregnant mother — eligible for PMMVY maternal support registration'
+        : 'Lactating mother — eligible for PMMVY maternal support registration',
+      required_docs: rule.required_docs,
+      missing_docs: computeMissingDocs(rule.required_docs, availableDocs),
+      source_note: rule.source_note,
+    });
+  }
+
+  // 4. Thalliki Vandanam (School-going child / guardian)
+  if (hasSchoolChild) {
+    const rule = SCHEME_RULES.THALLIKI_VANDANAM;
+    matches.push({
+      scheme_code: rule.code,
+      name: rule.name,
+      department: rule.department,
+      eligible: true,
+      matched_reason: 'School-going child / guardian reported — eligible for Thalliki Vandanam verification',
+      required_docs: rule.required_docs,
+      missing_docs: computeMissingDocs(rule.required_docs, availableDocs),
+      source_note: rule.source_note,
+    });
+  }
+
+  return matches;
+}
+
+/**
+ * In-memory fallback store used when SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY
+ * is missing (or unreachable). Activity logs are always stored in memory.
  */
 const store = {
-  bookings: [],
-  feedback: [],
+  households: [],
+  citizens: [],
+  eligibility_checks: [],
+  grievances: [],
+  office_appointments: [],
+  scam_alerts: [],
   activity: [],
 };
 
 function recordActivity(entry) {
   store.activity.unshift(entry);
-  if (store.activity.length > 100) store.activity.length = 100;
+  if (store.activity.length > 120) store.activity.length = 120;
+}
+
+function enrichEligibilityRow(row, citizenMap, householdMap) {
+  const citizen = citizenMap.get(row.citizen_id) || row.citizen || null;
+  const household =
+    (citizen?.household_id && householdMap.get(citizen.household_id)) ||
+    row.household ||
+    null;
+  const scheme = SCHEME_RULES[row.scheme_code] || null;
+  return {
+    ...row,
+    scheme_name: scheme?.name || row.scheme_code,
+    department: scheme?.department || 'AP Welfare Department',
+    required_docs: scheme?.required_docs || row.missing_docs || [],
+    citizen_name: citizen?.full_name || row.citizen_name || 'Citizen',
+    citizen_age: citizen?.age ?? null,
+    citizen_category: citizen?.category || null,
+    village_or_ward: household?.village_or_ward || null,
+    district: household?.district || PLATFORM_PROFILE.defaultDistrict,
+    family_alert_phone: household?.family_alert_phone || null,
+    prototype: true,
+  };
 }
 
 export async function getStateSnapshot() {
   if (!supabase) {
+    const citizenMap = new Map(store.citizens.map((c) => [c.id, c]));
+    const householdMap = new Map(store.households.map((h) => [h.id, h]));
     return {
-      bookings: [...store.bookings],
-      feedback: [...store.feedback],
+      scam_alerts: [...store.scam_alerts],
+      eligibility_checks: store.eligibility_checks.map((r) =>
+        enrichEligibilityRow(r, citizenMap, householdMap)
+      ),
+      citizens: [...store.citizens],
+      households: [...store.households],
+      grievances: [...store.grievances],
+      office_appointments: [...store.office_appointments],
       activity: [...store.activity],
-      slots: [],
       storage: 'memory',
-      business: {
-        name: BUSINESS_PROFILE.name,
-        agentName: BUSINESS_PROFILE.agentName,
-        services: BUSINESS_PROFILE.services,
-      },
+      platform: PLATFORM_PROFILE,
+      offices: OFFICE_DIRECTORY,
     };
   }
 
   try {
-    const [bookingsRes, feedbackRes, slotsRes] = await Promise.all([
-      supabase.from('bookings').select('*').order('created_at', { ascending: false }),
-      supabase.from('feedback').select('*').order('created_at', { ascending: false }),
+    const [
+      scamRes,
+      eligRes,
+      citRes,
+      hhRes,
+      grvRes,
+      apptRes,
+    ] = await Promise.all([
+      supabase.from('scam_alerts').select('*').order('created_at', { ascending: false }).limit(50),
       supabase
-        .from('slots')
+        .from('eligibility_checks')
         .select('*')
-        .order('date', { ascending: true })
-        .order('time', { ascending: true }),
+        .order('created_at', { ascending: false })
+        .limit(80),
+      supabase.from('citizens').select('*').order('created_at', { ascending: false }).limit(100),
+      supabase.from('households').select('*').order('created_at', { ascending: false }).limit(100),
+      supabase.from('grievances').select('*').order('created_at', { ascending: false }).limit(60),
+      supabase
+        .from('office_appointments')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(60),
     ]);
 
-    if (bookingsRes.error) throw bookingsRes.error;
-    if (feedbackRes.error) throw feedbackRes.error;
-    if (slotsRes.error) throw slotsRes.error;
+    if (scamRes.error) throw scamRes.error;
+    if (eligRes.error) throw eligRes.error;
+    if (citRes.error) throw citRes.error;
+    if (hhRes.error) throw hhRes.error;
+    if (grvRes.error) throw grvRes.error;
+    if (apptRes.error) throw apptRes.error;
+
+    const citizens = citRes.data || [];
+    const households = hhRes.data || [];
+    const citizenMap = new Map(citizens.map((c) => [c.id, c]));
+    const householdMap = new Map(households.map((h) => [h.id, h]));
 
     return {
-      bookings: (bookingsRes.data || []).map(mapBookingFromDb),
-      feedback: (feedbackRes.data || []).map(mapFeedbackFromDb),
-      slots: (slotsRes.data || []).map(mapSlotFromDb),
+      scam_alerts: (scamRes.data || []).map((r) => ({ ...r, prototype: true })),
+      eligibility_checks: (eligRes.data || []).map((r) =>
+        enrichEligibilityRow(r, citizenMap, householdMap)
+      ),
+      citizens,
+      households,
+      grievances: (grvRes.data || []).map((r) => ({ ...r, prototype: true })),
+      office_appointments: (apptRes.data || []).map((r) => ({ ...r, prototype: true })),
       activity: [...store.activity],
       storage: 'supabase',
-      business: {
-        name: BUSINESS_PROFILE.name,
-        agentName: BUSINESS_PROFILE.agentName,
-        services: BUSINESS_PROFILE.services,
-      },
+      platform: PLATFORM_PROFILE,
+      offices: OFFICE_DIRECTORY,
     };
   } catch (err) {
     console.warn('[supabase] getStateSnapshot failed, using memory fallback:', err.message);
+    const citizenMap = new Map(store.citizens.map((c) => [c.id, c]));
+    const householdMap = new Map(store.households.map((h) => [h.id, h]));
     return {
-      bookings: [...store.bookings],
-      feedback: [...store.feedback],
+      scam_alerts: [...store.scam_alerts],
+      eligibility_checks: store.eligibility_checks.map((r) =>
+        enrichEligibilityRow(r, citizenMap, householdMap)
+      ),
+      citizens: [...store.citizens],
+      households: [...store.households],
+      grievances: [...store.grievances],
+      office_appointments: [...store.office_appointments],
       activity: [...store.activity],
-      slots: [],
       storage: 'memory-fallback',
-      business: {
-        name: BUSINESS_PROFILE.name,
-        agentName: BUSINESS_PROFILE.agentName,
-        services: BUSINESS_PROFILE.services,
-      },
+      platform: PLATFORM_PROFILE,
+      offices: OFFICE_DIRECTORY,
     };
   }
 }
 
+export async function updateGrievanceStatus(id, status) {
+  const allowed = ['Pending Officer Review', 'Under Review', 'Approved', 'Needs Info'];
+  const nextStatus = allowed.includes(status) ? status : 'Under Review';
+
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('grievances')
+      .update({ status: nextStatus })
+      .eq('id', id)
+      .select()
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    recordActivity({
+      id: makeId('act'),
+      agent: getAgentForTool('draft_rejection_grievance'),
+      toolName: 'update_grievance_status',
+      tool: 'update_grievance_status',
+      status: 'success',
+      source: 'officer-dashboard',
+      timestamp: new Date().toISOString(),
+      durationMs: 0,
+      args: { id, status: nextStatus },
+      result: { id, status: nextStatus, summary: `Grievance marked "${nextStatus}".` },
+    });
+    return { ...data, prototype: true };
+  }
+
+  const found = store.grievances.find((g) => g.id === id);
+  if (!found) return null;
+  found.status = nextStatus;
+  recordActivity({
+    id: makeId('act'),
+    agent: getAgentForTool('draft_rejection_grievance'),
+    toolName: 'update_grievance_status',
+    tool: 'update_grievance_status',
+    status: 'success',
+    source: 'officer-dashboard',
+    timestamp: new Date().toISOString(),
+    durationMs: 0,
+    args: { id, status: nextStatus },
+    result: { id, status: nextStatus, summary: `Grievance marked "${nextStatus}".` },
+  });
+  return found;
+}
+
 export async function resetStore() {
-  store.bookings = [];
-  store.feedback = [];
+  store.households = [];
+  store.citizens = [];
+  store.eligibility_checks = [];
+  store.grievances = [];
+  store.office_appointments = [];
+  store.scam_alerts = [];
   store.activity = [];
 
   if (supabase) {
     try {
-      await supabase.from('bookings').delete().not('booking_id', 'is', null);
-      await supabase.from('feedback').delete().not('id', 'is', null);
-      await supabase.from('slots').update({ status: 'available' }).eq('status', 'booked');
+      await supabase.from('eligibility_checks').delete().not('id', 'is', null);
+      await supabase.from('citizens').delete().not('id', 'is', null);
+      await supabase.from('households').delete().not('id', 'is', null);
+      await supabase.from('grievances').delete().not('id', 'is', null);
+      await supabase.from('office_appointments').delete().not('id', 'is', null);
+      await supabase.from('scam_alerts').delete().not('id', 'is', null);
     } catch (err) {
-      console.warn('[supabase] resetStore error:', err.message);
+      console.warn('[supabase] resetStore warning:', err.message);
     }
   }
 
   return getStateSnapshot();
 }
 
-export async function cancelBooking(bookingId) {
-  if (supabase) {
-    const { data: existing, error: fetchErr } = await supabase
-      .from('bookings')
-      .select('*')
-      .eq('booking_id', bookingId)
-      .maybeSingle();
-
-    if (fetchErr) throw fetchErr;
-    if (!existing) return null;
-
-    const { error: deleteErr } = await supabase
-      .from('bookings')
-      .delete()
-      .eq('booking_id', bookingId);
-    if (deleteErr) throw deleteErr;
-
-    if (existing.slot_id) {
-      await supabase
-        .from('slots')
-        .update({ status: 'available' })
-        .eq('id', existing.slot_id);
-    }
-
-    const removed = mapBookingFromDb(existing);
-    recordActivity({
-      id: makeId('act'),
-      agent: getAgentForTool('cancel_booking'),
-      toolName: 'cancel_booking',
-      tool: 'cancel_booking',
-      status: 'success',
-      source: 'dashboard',
-      timestamp: new Date().toISOString(),
-      durationMs: 0,
-      args: { bookingId },
-      result: {
-        cancelled: true,
-        confirmationCode: removed.confirmationCode,
-        slotId: removed.slotId,
-      },
-    });
-    return removed;
-  }
-
-  const idx = store.bookings.findIndex((b) => b.id === bookingId);
-  if (idx === -1) return null;
-  const [removed] = store.bookings.splice(idx, 1);
-  recordActivity({
-    id: makeId('act'),
-    agent: getAgentForTool('cancel_booking'),
-    toolName: 'cancel_booking',
-    tool: 'cancel_booking',
-    status: 'success',
-    source: 'dashboard',
-    timestamp: new Date().toISOString(),
-    durationMs: 0,
-    args: { bookingId },
-    result: { cancelled: true, confirmationCode: removed.confirmationCode },
-  });
-  return removed;
-}
-
 /**
- * Individual tool handlers invoked via runTool(toolName, args, options).
+ * The 5 Sahayak AI ElevenLabs client/server tools:
+ *  1. check_scheme_eligibility
+ *  2. draft_rejection_grievance
+ *  3. check_available_slots
+ *  4. book_office_slot
+ *  5. trigger_scam_alert
  */
 const toolHandlers = {
-  async get_business_timings(args = {}) {
-    const requestedDay = typeof args.day === 'string' ? args.day.trim().toLowerCase() : '';
-    const todayName = new Date().toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
-    const resolvedDay = requestedDay === 'today' ? todayName : requestedDay;
+  async check_scheme_eligibility(args = {}) {
+    const fullName = String(args.full_name || args.citizen_name || args.name || 'Citizen').trim();
+    const age = args.age !== undefined && args.age !== '' ? Number(args.age) : null;
+    const gender = String(args.gender || '').trim() || null;
+    const category = String(args.category || '').trim() || null;
+    const phone = String(args.phone || '').trim() || null;
+    const villageOrWard = String(args.village_or_ward || args.ward || 'Seethammadhara').trim();
+    const district = String(args.district || PLATFORM_PROFILE.defaultDistrict).trim();
+    const familyAlertPhone = String(args.family_alert_phone || args.family_phone || phone || '').trim() || null;
+    const headName = String(args.head_name || fullName).trim();
 
-    if (resolvedDay && BUSINESS_PROFILE.weeklyHours[resolvedDay]) {
-      const info = BUSINESS_PROFILE.weeklyHours[resolvedDay];
-      return {
-        businessName: BUSINESS_PROFILE.name,
-        address: BUSINESS_PROFILE.address,
-        phone: BUSINESS_PROFILE.phone,
-        timezone: BUSINESS_PROFILE.timezone,
-        day: resolvedDay,
-        hours: info.label,
-        isClosed: Boolean(info.closed),
-        services: BUSINESS_PROFILE.services,
-        summary: info.closed
-          ? `${BUSINESS_PROFILE.name} is closed on ${resolvedDay}.`
-          : `${BUSINESS_PROFILE.name} is open ${info.label} on ${resolvedDay} (${BUSINESS_PROFILE.timezone}).`,
+    const matched = evaluateEligibilityRules(args);
+    const checksToPersist =
+      matched.length > 0
+        ? matched
+        : [
+            {
+              scheme_code: 'GENERAL_REVIEW',
+              name: 'Manual Sachivalayam Screening',
+              department: 'Grama/Ward Sachivalayam',
+              eligible: false,
+              matched_reason:
+                'No automatic rule matched the provided profile — recommend in-person screening with Rice Card & Aadhaar.',
+              required_docs: ['Aadhaar Card', 'Rice Card / Ration Card'],
+              missing_docs: ['Aadhaar Card', 'Rice Card / Ration Card'],
+              source_note: 'No rupee amount quoted — official verification required.',
+            },
+          ];
+
+    let household = null;
+    let citizen = null;
+    let savedChecks = [];
+
+    if (supabase) {
+      // Create household record for Family Welfare Graph
+      const { data: hhRow, error: hhErr } = await supabase
+        .from('households')
+        .insert({
+          head_name: headName,
+          village_or_ward: villageOrWard,
+          district,
+          family_alert_phone: familyAlertPhone,
+        })
+        .select()
+        .single();
+      if (hhErr) throw hhErr;
+      household = hhRow;
+
+      // Create citizen record linked to household
+      const { data: citRow, error: citErr } = await supabase
+        .from('citizens')
+        .insert({
+          household_id: household.id,
+          full_name: fullName,
+          age: Number.isFinite(age) ? Math.round(age) : null,
+          gender,
+          category,
+          phone,
+        })
+        .select()
+        .single();
+      if (citErr) throw citErr;
+      citizen = citRow;
+
+      // Save each eligibility evaluation to eligibility_checks
+      const insertPayload = checksToPersist.map((item) => ({
+        citizen_id: citizen.id,
+        scheme_code: item.scheme_code,
+        eligible: item.eligible,
+        matched_reason: item.matched_reason,
+        missing_docs: item.missing_docs,
+      }));
+
+      const { data: insertedChecks, error: checkErr } = await supabase
+        .from('eligibility_checks')
+        .insert(insertPayload)
+        .select();
+      if (checkErr) throw checkErr;
+
+      savedChecks = (insertedChecks || []).map((row) => ({
+        ...row,
+        scheme_name: SCHEME_RULES[row.scheme_code]?.name || row.scheme_code,
+        required_docs: SCHEME_RULES[row.scheme_code]?.required_docs || row.missing_docs || [],
+        citizen_name: fullName,
+        village_or_ward: villageOrWard,
+        district,
+        prototype: true,
+      }));
+    } else {
+      const hhId = makeId('hh');
+      household = {
+        id: hhId,
+        head_name: headName,
+        village_or_ward: villageOrWard,
+        district,
+        family_alert_phone: familyAlertPhone,
+        created_at: new Date().toISOString(),
       };
+      store.households.unshift(household);
+
+      const citId = makeId('cit');
+      citizen = {
+        id: citId,
+        household_id: hhId,
+        full_name: fullName,
+        age: Number.isFinite(age) ? Math.round(age) : null,
+        gender,
+        category,
+        phone,
+        created_at: new Date().toISOString(),
+      };
+      store.citizens.unshift(citizen);
+
+      savedChecks = checksToPersist.map((item) => {
+        const row = {
+          id: makeId('elig'),
+          citizen_id: citId,
+          scheme_code: item.scheme_code,
+          eligible: item.eligible,
+          matched_reason: item.matched_reason,
+          missing_docs: item.missing_docs,
+          created_at: new Date().toISOString(),
+          citizen_name: fullName,
+          scheme_name: item.name,
+          required_docs: item.required_docs,
+          village_or_ward: villageOrWard,
+          district,
+          prototype: true,
+        };
+        store.eligibility_checks.unshift(row);
+        return row;
+      });
+    }
+
+    const matchedNames = matched.map((m) => m.name);
+    return {
+      prototype: true,
+      storage: supabase ? 'supabase' : 'memory',
+      household,
+      citizen,
+      matchedSchemes: matched,
+      checks: savedChecks,
+      note: 'Simulated / Prototype rule evaluation — no rupee amounts quoted.',
+      summary: matched.length
+        ? `${fullName} matched ${matched.length} scheme${matched.length > 1 ? 's' : ''}: ${matchedNames.join(', ')}. Carry listed documents to verify at Sachivalayam/MeeSeva.`
+        : `No automatic rule matched for ${fullName}. Please visit the nearest Ward/Grama Sachivalayam with Aadhaar and Rice Card for manual verification.`,
+    };
+  },
+
+  async draft_rejection_grievance(args = {}) {
+    const citizenName = String(args.citizen_name || args.customerName || args.name || '').trim();
+    const schemeName = String(args.scheme_name || args.scheme || 'NTR Bharosa Pension Scheme').trim();
+    const rejectionReason = String(args.rejection_reason || args.reason || '').trim();
+    const extraNotes = String(args.notes || '').trim();
+
+    if (!citizenName || !rejectionReason) {
+      const err = new Error('citizen_name and rejection_reason are required to draft a grievance.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const today = new Date().toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+
+    const draftText = [
+      `Date: ${today}`,
+      `To: The Welfare / Grievance Officer, Grama/Ward Sachivalayam (or MRO Office)`,
+      `Subject: Request for Re-verification & Correction — ${schemeName}`,
+      ``,
+      `Respected Sir/Madam,`,
+      `I, ${citizenName}, respectfully request a review of my ${schemeName} application, which was rejected citing: "${rejectionReason}".`,
+      extraNotes ? `Additional details: ${extraNotes}` : null,
+      `I am ready to submit corrected supporting documents (Aadhaar, Rice Card, and scheme-specific proof) for re-verification.`,
+      `Kindly reconsider this application and share the next verification step.`,
+      ``,
+      `Thank you,`,
+      `${citizenName}`,
+      `[Drafted by Sahayak AI — Simulated / Prototype, Pending Officer Review]`,
+    ]
+      .filter((line) => line !== null)
+      .join('\n');
+
+    const status = 'Pending Officer Review';
+    let grievance;
+
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('grievances')
+        .insert({
+          citizen_name: citizenName,
+          scheme_name: schemeName,
+          rejection_reason: rejectionReason,
+          draft_text: draftText,
+          status,
+        })
+        .select()
+        .single();
+      if (error) throw error;
+      grievance = { ...data, prototype: true };
+    } else {
+      grievance = {
+        id: makeId('grv'),
+        citizen_name: citizenName,
+        scheme_name: schemeName,
+        rejection_reason: rejectionReason,
+        draft_text: draftText,
+        status,
+        created_at: new Date().toISOString(),
+        prototype: true,
+      };
+      store.grievances.unshift(grievance);
     }
 
     return {
-      businessName: BUSINESS_PROFILE.name,
-      address: BUSINESS_PROFILE.address,
-      phone: BUSINESS_PROFILE.phone,
-      email: BUSINESS_PROFILE.email,
-      timezone: BUSINESS_PROFILE.timezone,
-      weeklyHours: BUSINESS_PROFILE.weeklyHours,
-      services: BUSINESS_PROFILE.services,
-      summary:
-        'Open Mon–Wed 9 AM–7 PM, Thu 9 AM–8 PM, Fri 9 AM–6 PM, Sat 10 AM–4 PM. Closed Sundays.',
+      prototype: true,
+      storage: supabase ? 'supabase' : 'memory',
+      grievance,
+      draft_text: draftText,
+      status,
+      summary: `Drafted correction grievance for ${citizenName} (${schemeName}) with status "${status}".`,
     };
   },
 
   async check_available_slots(args = {}) {
+    const requestedType = String(args.office_type || args.officeType || '').trim();
+    const serviceType = String(args.service_type || args.service || 'Welfare Service').trim();
     const requestedDate =
       typeof args.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(args.date.trim())
         ? args.date.trim()
-        : null;
-    const service =
-      typeof args.service === 'string' && args.service.trim()
-        ? args.service.trim()
-        : 'Initial Consultation';
+        : new Date().toISOString().slice(0, 10);
 
+    const matchingOffices = requestedType
+      ? [findOffice(requestedType, args.office_name)]
+      : OFFICE_DIRECTORY;
+
+    // Fetch already booked office_appointments to exclude taken slots
+    let bookedSet = new Set();
     if (supabase) {
-      let query = supabase
-        .from('slots')
-        .select('*')
-        .eq('status', 'available')
-        .order('date', { ascending: true })
-        .order('time', { ascending: true });
-
-      if (requestedDate) {
-        query = query.eq('date', requestedDate);
+      const { data, error } = await supabase
+        .from('office_appointments')
+        .select('office_name, slot_time');
+      if (!error && data) {
+        bookedSet = new Set(
+          data.map((r) => `${String(r.office_name || '').toLowerCase()}__${String(r.slot_time || '').toLowerCase()}`)
+        );
       }
-
-      const { data: availableRows, error } = await query;
-      if (error) throw error;
-
-      let rows = availableRows || [];
-      let fallbackSuggestions = false;
-
-      if (requestedDate && rows.length === 0) {
-        const { data: upcoming } = await supabase
-          .from('slots')
-          .select('*')
-          .eq('status', 'available')
-          .order('date', { ascending: true })
-          .order('time', { ascending: true });
-        if (upcoming?.length) {
-          rows = upcoming;
-          fallbackSuggestions = true;
-        }
-      }
-
-      const mapped = rows.map(mapSlotFromDb);
-      const primaryDate = mapped[0]?.date || requestedDate || getDefaultNextOpenDate();
-      const times = mapped.map((s) => s.time);
-
-      return {
-        date: primaryDate,
-        requestedDate,
-        day: getDayNameFromISO(primaryDate) || 'unknown',
-        service,
-        storage: 'supabase',
-        closed: false,
-        timezone: BUSINESS_PROFILE.timezone,
-        slots: mapped,
-        availableSlots: times,
-        summary: mapped.length
-          ? fallbackSuggestions
-            ? `No open slots on ${requestedDate}. Next available on ${primaryDate}: ${times.join(', ')}.`
-            : `${mapped.length} available ${mapped.length === 1 ? 'slot' : 'slots'} on ${primaryDate}: ${times.join(', ')}.`
-          : 'No open slots are currently available in the schedule.',
-      };
+    } else {
+      bookedSet = new Set(
+        store.office_appointments.map(
+          (r) => `${String(r.office_name || '').toLowerCase()}__${String(r.slot_time || '').toLowerCase()}`
+        )
+      );
     }
 
-    // In-memory mock fallback
-    const date = requestedDate || getDefaultNextOpenDate();
-    const { dayName, closed, allSlots } = getFallbackSlotsForDate(date);
-    if (closed) {
-      const fallbackDate = getDefaultNextOpenDate();
+    const offices = matchingOffices.map((office) => {
+      const openSlots = office.defaultSlots.filter(
+        (slot) =>
+          !bookedSet.has(`${office.office_name.toLowerCase()}__${slot.toLowerCase()}`)
+      );
       return {
-        date,
-        day: dayName,
-        service,
-        storage: 'memory',
-        closed: true,
-        availableSlots: [],
-        nextOpenDate: fallbackDate,
-        summary: `We are closed on ${dayName} (${date}). Our next open day is ${fallbackDate}.`,
+        office_type: office.office_type,
+        office_name: office.office_name,
+        address: office.address,
+        maps_url: office.maps_url,
+        hours: office.hours,
+        services: office.services,
+        availableSlots: openSlots,
       };
-    }
+    });
 
-    const bookedTimes = new Set(
-      store.bookings.filter((b) => b.date === date).map((b) => normalizeTime(b.time))
-    );
-    const availableSlots = allSlots.filter((slot) => !bookedTimes.has(normalizeTime(slot)));
-
+    const primary = offices[0];
     return {
-      date,
-      day: dayName,
-      service,
-      storage: 'memory',
-      closed: false,
-      timezone: BUSINESS_PROFILE.timezone,
-      availableSlots,
-      bookedCount: bookedTimes.size,
-      summary: availableSlots.length
-        ? `${availableSlots.length} slots open for ${service} on ${date}: ${availableSlots.join(', ')}.`
-        : `No slots remain on ${date}. Please try another day.`,
+      prototype: true,
+      storage: supabase ? 'supabase' : 'memory',
+      date: requestedDate,
+      service_type: serviceType,
+      office_type: primary.office_type,
+      office_name: primary.office_name,
+      availableSlots: primary.availableSlots,
+      offices,
+      summary: requestedType
+        ? `${primary.availableSlots.length} prototype slots open at ${primary.office_name} (${primary.office_type}): ${primary.availableSlots.join(', ')}.`
+        : `Prototype slots available across MeeSeva, Grama/Ward Sachivalayam, and MRO offices.`,
     };
   },
 
-  async book_appointment(args = {}) {
-    const customerName = String(args.customerName || args.name || '').trim();
-    const requestedSlotId = String(args.slotId || args.slot_id || '').trim();
-    const requestedDate =
-      typeof args.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(args.date.trim())
-        ? args.date.trim()
-        : '';
-    const requestedTime = String(args.time || '').trim();
-    const service = String(args.service || 'Appointment').trim();
+  async book_office_slot(args = {}) {
+    const citizenName = String(
+      args.citizen_name || args.customerName || args.name || ''
+    ).trim();
     const phone = String(args.phone || '').trim();
-    const notes = String(args.notes || '').trim();
+    const officeTypeRaw = String(args.office_type || args.officeType || 'Grama/Ward Sachivalayam').trim();
+    const serviceType = String(args.service_type || args.service || 'Welfare Service').trim();
+    const slotTime = String(args.slot_time || args.time || '').trim();
 
-    if (!customerName || !phone || (!requestedTime && !requestedSlotId)) {
-      const error = new Error(
-        'customerName, phone, and time (or slotId) are required to book an appointment.'
+    if (!citizenName || !phone || !slotTime) {
+      const err = new Error(
+        'citizen_name, phone, and slot_time are required to book an office slot.'
       );
-      error.statusCode = 400;
-      throw error;
+      err.statusCode = 400;
+      throw err;
     }
 
+    const office = findOffice(officeTypeRaw, args.office_name || args.officeName);
+    const officeName = String(args.office_name || args.officeName || office.office_name).trim();
+    const bookingId = generateBookingId();
+
+    // Send Meta WhatsApp templates (booking pass + location pin)
+    const [passRes, pinRes] = await Promise.all([
+      sendBookingPassTemplate({
+        phone,
+        citizenName,
+        bookingId,
+        officeName,
+        serviceType,
+        slotTime,
+      }),
+      sendLocationPinTemplate({
+        phone,
+        officeName,
+        address: office.address,
+        mapsUrl: office.maps_url,
+        bookingId,
+      }),
+    ]);
+
+    const whatsappSent = Boolean(passRes.sent || pinRes.sent);
+    let appointment;
+
     if (supabase) {
-      // 1. Find the requested slot in Supabase
-      let slot = null;
-      if (requestedSlotId) {
-        const { data, error } = await supabase
-          .from('slots')
-          .select('*')
-          .eq('id', requestedSlotId)
-          .maybeSingle();
-        if (error) throw error;
-        slot = data;
-      } else {
-        let query = supabase.from('slots').select('*');
-        if (requestedDate) query = query.eq('date', requestedDate);
-        const { data, error } = await query;
-        if (error) throw error;
-        const target = normalizeTime(requestedTime);
-        slot = (data || []).find((row) => normalizeTime(row.time) === target) || null;
-      }
-
-      if (!slot) {
-        const error = new Error(
-          requestedSlotId
-            ? `Slot "${requestedSlotId}" was not found.`
-            : `No slot found for ${requestedTime}${requestedDate ? ` on ${requestedDate}` : ''}. Call check_available_slots first.`
-        );
-        error.statusCode = 404;
-        throw error;
-      }
-
-      if (slot.status !== 'available') {
-        const error = new Error(
-          `${slot.time} on ${slot.date} is already booked. Please choose another slot.`
-        );
-        error.statusCode = 409;
-        throw error;
-      }
-
-      // 2. Mark the slot as 'booked' atomically
-      const { data: claimedRows, error: claimErr } = await supabase
-        .from('slots')
-        .update({ status: 'booked' })
-        .eq('id', slot.id)
-        .eq('status', 'available')
-        .select();
-
-      if (claimErr) throw claimErr;
-      if (!claimedRows || claimedRows.length === 0) {
-        const error = new Error(
-          `${slot.time} on ${slot.date} was just booked by someone else.`
-        );
-        error.statusCode = 409;
-        throw error;
-      }
-
-      // 3. Insert into bookings with generated APT-xxxx booking_id
-      const bookingId = generateBookingId();
-      const { data: inserted, error: insertErr } = await supabase
-        .from('bookings')
+      const { data, error } = await supabase
+        .from('office_appointments')
         .insert({
           booking_id: bookingId,
-          slot_id: slot.id,
-          customer_name: customerName,
+          citizen_name: citizenName,
           phone,
-          date: slot.date,
-          time: slot.time,
+          office_type: office.office_type,
+          office_name: officeName,
+          service_type: serviceType,
+          slot_time: slotTime,
+          status: PROTOTYPE_BOOKING_STATUS,
+          whatsapp_sent: whatsappSent,
         })
         .select()
         .single();
-
-      if (insertErr) {
-        await supabase.from('slots').update({ status: 'available' }).eq('id', slot.id);
-        throw insertErr;
-      }
-
-      const booking = {
-        ...mapBookingFromDb(inserted),
-        service,
-        notes,
-      };
-
-      const whatsapp = await sendWhatsAppConfirmation({
-        phone,
-        customerName,
-        bookingId,
-        date: booking.date,
-        time: booking.time,
-        service,
-      });
-
-      return {
-        confirmed: true,
-        storage: 'supabase',
+      if (error) throw error;
+      appointment = { ...data, address: office.address, maps_url: office.maps_url, prototype: true };
+    } else {
+      appointment = {
+        id: makeId('appt'),
         booking_id: bookingId,
-        booking,
-        ...whatsapp,
-        summary: `Booked ${service} for ${customerName} on ${booking.date} at ${booking.time}. Booking ID: ${bookingId}.${
-          whatsapp.whatsapp_sent ? ' WhatsApp confirmation sent.' : ''
-        }`,
+        citizen_name: citizenName,
+        phone,
+        office_type: office.office_type,
+        office_name: officeName,
+        service_type: serviceType,
+        slot_time: slotTime,
+        status: PROTOTYPE_BOOKING_STATUS,
+        whatsapp_sent: whatsappSent,
+        address: office.address,
+        maps_url: office.maps_url,
+        created_at: new Date().toISOString(),
+        prototype: true,
       };
+      store.office_appointments.unshift(appointment);
     }
-
-    // In-memory mock fallback
-    const date = requestedDate || getDefaultNextOpenDate();
-    const { dayName, closed } = getFallbackSlotsForDate(date);
-    if (closed) {
-      const error = new Error(`Studio is closed on ${dayName} (${date}).`);
-      error.statusCode = 409;
-      throw error;
-    }
-
-    const alreadyBooked = store.bookings.some(
-      (b) => b.date === date && normalizeTime(b.time) === normalizeTime(requestedTime)
-    );
-    if (alreadyBooked) {
-      const error = new Error(
-        `${requestedTime} on ${date} is already booked. Please choose another slot.`
-      );
-      error.statusCode = 409;
-      throw error;
-    }
-
-    const bookingId = generateBookingId();
-    const booking = {
-      id: bookingId,
-      confirmationCode: bookingId,
-      customerName,
-      service,
-      date,
-      time: normalizeTime(requestedTime),
-      phone,
-      notes,
-      status: 'confirmed',
-      createdAt: new Date().toISOString(),
-    };
-
-    store.bookings.unshift(booking);
 
     return {
-      confirmed: true,
-      storage: 'memory',
+      prototype: true,
+      storage: supabase ? 'supabase' : 'memory',
       booking_id: bookingId,
-      booking,
-      summary: `Booked ${service} for ${customerName} on ${date} at ${booking.time}. Booking ID: ${bookingId}.`,
+      status: PROTOTYPE_BOOKING_STATUS,
+      appointment,
+      whatsapp_sent: whatsappSent,
+      whatsapp_booking_pass: passRes,
+      whatsapp_location_pin: pinRes,
+      summary: `Prototype booking ${bookingId} saved for ${citizenName} at ${officeName} (${slotTime}). Status: ${PROTOTYPE_BOOKING_STATUS}.${
+        whatsappSent ? ' WhatsApp booking pass & location pin sent.' : ''
+      }`,
     };
   },
 
-  async collect_feedback(args = {}) {
-    const rawRating = Number(args.rating);
-    const rating = Number.isFinite(rawRating)
-      ? Math.max(1, Math.min(5, Math.round(rawRating)))
-      : null;
-    const comment = String(args.comment || '').trim();
-    const customerName = String(args.customerName || args.name || 'Caller').trim();
+  async trigger_scam_alert(args = {}) {
+    const callerName = String(
+      args.caller_name || args.customerName || args.name || 'Caller'
+    ).trim();
+    const familyPhone = String(
+      args.family_phone || args.familyPhone || args.phone || ''
+    ).trim();
+    const scamSummary = String(
+      args.scam_summary || args.summary || args.reason || 'Suspected OTP / pension fee scam reported.'
+    ).trim();
 
-    if (rating === null || !comment) {
-      const error = new Error('rating (1–5) and comment are required.');
-      error.statusCode = 400;
-      throw error;
-    }
+    const riskLevel = 'HIGH';
+    const warningResult = familyPhone
+      ? await sendScamAlertTemplate({
+          phone: familyPhone,
+          callerName,
+          scamSummary,
+          riskLevel,
+        })
+      : {
+          sent: false,
+          error: { message: 'No family_phone provided for WhatsApp alert.' },
+        };
+
+    const whatsappAlertSent = Boolean(warningResult.sent);
+    let alert;
 
     if (supabase) {
-      const id = makeId('fb');
       const { data, error } = await supabase
-        .from('feedback')
+        .from('scam_alerts')
         .insert({
-          id,
-          rating,
-          comment,
-          customer_name: customerName,
+          caller_name: callerName,
+          family_phone: familyPhone || null,
+          scam_summary: scamSummary,
+          risk_level: riskLevel,
+          whatsapp_alert_sent: whatsappAlertSent,
         })
         .select()
         .single();
-
       if (error) throw error;
-
-      const entry = mapFeedbackFromDb(data);
-      return {
-        recorded: true,
-        storage: 'supabase',
-        feedback: entry,
-        summary: `Thank you, ${customerName}. Recorded ${rating}/5 feedback.`,
+      alert = { ...data, prototype: true };
+    } else {
+      alert = {
+        id: makeId('scam'),
+        caller_name: callerName,
+        family_phone: familyPhone || null,
+        scam_summary: scamSummary,
+        risk_level: riskLevel,
+        whatsapp_alert_sent: whatsappAlertSent,
+        created_at: new Date().toISOString(),
+        prototype: true,
       };
+      store.scam_alerts.unshift(alert);
     }
 
-    // In-memory mock fallback
-    const entry = {
-      id: makeId('fb'),
-      customerName,
-      rating,
-      comment,
-      createdAt: new Date().toISOString(),
-    };
-
-    store.feedback.unshift(entry);
-
     return {
-      recorded: true,
-      storage: 'memory',
-      feedback: entry,
-      summary: `Thank you, ${customerName}. Recorded ${rating}/5 feedback.`,
-    };
-  },
-
-  async transfer_to_human(args = {}) {
-    const phone = (process.env.SUPPORT_PHONE || '+919390836669').trim();
-    const digits = phone.replace(/[^\d]/g, '');
-    const whatsappUrl = (
-      process.env.SUPPORT_WHATSAPP_URL || `https://wa.me/${digits}`
-    ).trim();
-    const reason = String(args.reason || '').trim();
-    const customerName = String(args.customerName || args.name || '').trim();
-
-    return {
-      transferred: true,
-      phone,
-      whatsapp_url: whatsappUrl,
-      ...(customerName ? { customerName } : {}),
-      ...(reason ? { reason } : {}),
-      summary: `Connecting you to human support. You can call ${phone} or chat with our team on WhatsApp.`,
+      prototype: true,
+      storage: supabase ? 'supabase' : 'memory',
+      risk_level: riskLevel,
+      alert,
+      whatsapp_alert_sent: whatsappAlertSent,
+      whatsapp_warning: warningResult,
+      summary: `HIGH-RISK scam alert logged for ${callerName}. Advise caller NOT to share any OTP or money.${
+        familyPhone
+          ? whatsappAlertSent
+            ? ` Family warning sent to ${familyPhone}.`
+            : ` Attempted WhatsApp warning to ${familyPhone}.`
+          : ''
+      }`,
     };
   },
 };
@@ -731,8 +918,8 @@ const toolHandlers = {
 export const SUPPORTED_TOOLS = Object.keys(toolHandlers);
 
 /**
- * Executes a tool by name via runTool(toolName, args, options), logs a
- * structured entry in the Activity Feed, and returns the log + live state.
+ * Execute any of the 5 Sahayak AI tools via runTool(toolName, args, options),
+ * append a structured log entry to the Activity Feed, and return the live state.
  */
 export async function runTool(toolName, args = {}, options = {}) {
   const startedAt = Date.now();

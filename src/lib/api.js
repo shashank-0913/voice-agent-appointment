@@ -36,13 +36,17 @@ export async function fetchSignedUrl() {
   }
 }
 
-export async function invokeAgentTool({ toolName, tool, args = {}, source = 'live', currentState }) {
-  const resolvedTool = toolName || tool;
+export async function invokeAgentTool({
+  toolName,
+  args = {},
+  source = 'live',
+  currentState,
+}) {
   try {
     const res = await fetch(buildUrl('/api/agent/tool'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ toolName: resolvedTool, args, source }),
+      body: JSON.stringify({ toolName, args, source }),
     });
 
     const data = await res.json().catch(() => ({}));
@@ -51,8 +55,7 @@ export async function invokeAgentTool({ toolName, tool, args = {}, source = 'liv
       return {
         ok: false,
         backendOnline: true,
-        toolName: resolvedTool,
-        tool: resolvedTool,
+        toolName,
         error: data.error || `Tool error (${res.status})`,
         log,
         activity: log,
@@ -66,9 +69,8 @@ export async function invokeAgentTool({ toolName, tool, args = {}, source = 'liv
       offlineFallback: false,
     };
   } catch {
-    // Graceful client-side fallback when Express server isn't running
     const fallback = runLocalFallbackTool({
-      toolName: resolvedTool,
+      toolName,
       args,
       currentState,
       source: `${source}-local`,
@@ -80,10 +82,12 @@ export async function invokeAgentTool({ toolName, tool, args = {}, source = 'liv
   }
 }
 
-export async function cancelBookingById(bookingId, currentState) {
+export async function patchGrievanceStatus(id, status, currentState) {
   try {
-    const res = await fetch(buildUrl(`/api/bookings/${encodeURIComponent(bookingId)}`), {
-      method: 'DELETE',
+    const res = await fetch(buildUrl(`/api/grievances/${encodeURIComponent(id)}`), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -94,7 +98,9 @@ export async function cancelBookingById(bookingId, currentState) {
       backendOnline: false,
       state: {
         ...currentState,
-        bookings: (currentState.bookings || []).filter((b) => b.id !== bookingId),
+        grievances: (currentState.grievances || []).map((g) =>
+          g.id === id ? { ...g, status } : g
+        ),
       },
     };
   }
@@ -110,7 +116,15 @@ export async function resetAllState() {
     return {
       ok: true,
       backendOnline: false,
-      state: { bookings: [], feedback: [], activity: [] },
+      state: {
+        scam_alerts: [],
+        eligibility_checks: [],
+        citizens: [],
+        households: [],
+        grievances: [],
+        office_appointments: [],
+        activity: [],
+      },
     };
   }
 }

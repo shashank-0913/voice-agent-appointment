@@ -2,23 +2,23 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useConversation } from '@elevenlabs/react';
 import { ELEVENLABS_AGENT_ID } from './config/agent';
 import {
-  cancelBookingById,
   fetchServerState,
   fetchSignedUrl,
   invokeAgentTool,
+  patchGrievanceStatus,
   resetAllState,
 } from './lib/api';
+import { buildSahayakSimulationScript } from './lib/demoEngine';
 import {
-  buildSimulationScript,
-  getNextOpenDateISO,
-  getNextOpenDayLabel,
-} from './lib/demoEngine';
+  isRealtimeConfigured,
+  subscribeToOfficerDashboard,
+} from './lib/supabaseClient';
 import { Header } from './components/Header';
+import { ScamAlertBanner } from './components/ScamAlertBanner';
 import { VoiceOrb } from './components/VoiceOrb';
 import { CallControls } from './components/CallControls';
 import { TranscriptDrawer } from './components/TranscriptDrawer';
 import { SidePanel } from './components/SidePanel';
-import { HandoffCard } from './components/HandoffCard';
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -29,10 +29,30 @@ function makeTranscriptId() {
 }
 
 const EMPTY_STATE = {
-  bookings: [],
-  feedback: [],
+  scam_alerts: [],
+  eligibility_checks: [],
+  citizens: [],
+  households: [],
+  grievances: [],
+  office_appointments: [],
   activity: [],
 };
+
+function mergeServerState(prev, incoming) {
+  if (!incoming) return prev;
+  return {
+    scam_alerts: incoming.scam_alerts || [],
+    eligibility_checks: incoming.eligibility_checks || [],
+    citizens: incoming.citizens || [],
+    households: incoming.households || [],
+    grievances: incoming.grievances || [],
+    office_appointments: incoming.office_appointments || [],
+    activity:
+      Array.isArray(incoming.activity) && incoming.activity.length > 0
+        ? incoming.activity
+        : prev.activity,
+  };
+}
 
 export default function App() {
   // Light / Dark theme toggle
@@ -49,34 +69,34 @@ export default function App() {
       root.classList.remove('dark');
     }
     try {
-      localStorage.setItem('aura-theme', theme);
+      localStorage.setItem('sahayak-theme', theme);
     } catch {
-      // Ignore storage restrictions
+      // Ignore storage errors
     }
   }, [theme]);
 
-  // Dashboard data synced with Express server (with local demo fallback)
+  // Dashboard state synced via Supabase Realtime + Express API
   const [dashboardState, setDashboardState] = useState(EMPTY_STATE);
   const stateRef = useRef(dashboardState);
   useEffect(() => {
     stateRef.current = dashboardState;
   }, [dashboardState]);
 
-  const [backendOnline, setBackendOnline] = useState(true);
-  const [activeTab, setActiveTab] = useState('activity');
+  const [syncStatus, setSyncStatus] = useState(
+    isRealtimeConfigured ? 'realtime-live' : 'api-poll'
+  );
+  const [activeTab, setActiveTab] = useState('welfare');
+  const [acknowledgedAlertIds, setAcknowledgedAlertIds] = useState([]);
 
-  // Call, orb, transcript, and fallback states
-  const [mode, setMode] = useState('demo'); // 'live' | 'demo'
+  // Call, orb, transcript, simulator states
   const [demoCallActive, setDemoCallActive] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
   const [micMuted, setMicMuted] = useState(false);
-  const [overrideOrbState, setOverrideOrbState] = useState(null); // null | 'idle' | 'listening' | 'thinking' | 'speaking'
+  const [overrideOrbState, setOverrideOrbState] = useState(null);
   const [statusNote, setStatusNote] = useState('');
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [transcript, setTranscript] = useState([]);
-  const [handoff, setHandoff] = useState(null);
-  const simRunCountRef = useRef(0);
   const simAbortRef = useRef(false);
 
   const appendTranscript = useCallback((entry) => {
@@ -90,32 +110,45 @@ export default function App() {
     ]);
   }, []);
 
-  // Load initial server state on mount
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const res = await fetchServerState();
-      if (cancelled) return;
-      setBackendOnline(res.backendOnline);
-      if (res.ok && res.state) {
-        setDashboardState({
-          bookings: res.state.bookings || [],
-          feedback: res.state.feedback || [],
-          activity: res.state.activity || [],
-        });
+  const refreshState = useCallback(async () => {
+    const res = await fetchServerState();
+    if (res.ok && res.state) {
+      setDashboardState((prev) => mergeServerState(prev, res.state));
+      if (!isRealtimeConfigured) {
+        setSyncStatus('api-poll');
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    } else if (!res.backendOnline) {
+      setSyncStatus('local-demo');
+    }
   }, []);
 
-  // Shared tool executor calling POST /api/agent/tool with { toolName, args } and updating dashboard state live
+  // Initial load + Supabase Realtime subscription (with graceful API poll fallback)
+  useEffect(() => {
+    refreshState();
+
+    const unsubscribe = subscribeToOfficerDashboard(
+      () => {
+        refreshState();
+      },
+      (status) => setSyncStatus(status)
+    );
+
+    const pollInterval = setInterval(() => {
+      if (!isRealtimeConfigured) {
+        refreshState();
+      }
+    }, 5000);
+
+    return () => {
+      unsubscribe();
+      clearInterval(pollInterval);
+    };
+  }, [refreshState]);
+
+  // Shared tool runner wired to POST /api/agent/tool
   const runTool = useCallback(
     async (toolName, args = {}, source = 'live', options = {}) => {
-      const prevOrb = options.keepOrb ? null : 'thinking';
-      if (prevOrb) setOverrideOrbState('thinking');
-
+      if (!options.keepOrb) setOverrideOrbState('thinking');
       appendTranscript({ role: 'tool', tool: toolName });
 
       const response = await invokeAgentTool({
@@ -125,19 +158,13 @@ export default function App() {
         currentState: stateRef.current,
       });
 
-      setBackendOnline(response.backendOnline);
-
-      const logEntry = response.log || response.activity;
       if (response.state) {
-        setDashboardState({
-          bookings: response.state.bookings || [],
-          feedback: response.state.feedback || [],
-          activity: response.state.activity || [],
-        });
-      } else if (logEntry) {
+        setDashboardState((prev) => mergeServerState(prev, response.state));
+      } else if (response.log || response.activity) {
+        const entry = response.log || response.activity;
         setDashboardState((prev) => ({
           ...prev,
-          activity: [logEntry, ...prev.activity],
+          activity: [entry, ...prev.activity],
         }));
       }
 
@@ -145,48 +172,41 @@ export default function App() {
         setActiveTab(options.focusTab);
       }
 
-      if (toolName === 'transfer_to_human' && response.ok && response.result) {
-        setHandoff(response.result);
-      }
-
-      if (!options.keepOrb) {
-        setOverrideOrbState(null);
-      }
-
+      if (!options.keepOrb) setOverrideOrbState(null);
       return response;
     },
     [appendTranscript]
   );
 
-  // Wire ElevenLabs clientTools to POST /api/agent/tool
+  // Wire all 5 ElevenLabs Sahayak AI clientTools
   const clientTools = useMemo(
     () => ({
-      get_business_timings: async (args) => {
-        const res = await runTool('get_business_timings', args || {}, 'live', {
-          focusTab: 'activity',
+      check_scheme_eligibility: async (args) => {
+        const res = await runTool('check_scheme_eligibility', args || {}, 'live', {
+          focusTab: 'welfare',
+        });
+        return JSON.stringify(res.ok ? res.result : { error: res.error });
+      },
+      draft_rejection_grievance: async (args) => {
+        const res = await runTool('draft_rejection_grievance', args || {}, 'live', {
+          focusTab: 'grievances',
         });
         return JSON.stringify(res.ok ? res.result : { error: res.error });
       },
       check_available_slots: async (args) => {
         const res = await runTool('check_available_slots', args || {}, 'live', {
-          focusTab: 'activity',
+          focusTab: 'slots',
         });
         return JSON.stringify(res.ok ? res.result : { error: res.error });
       },
-      book_appointment: async (args) => {
-        const res = await runTool('book_appointment', args || {}, 'live', {
-          focusTab: 'bookings',
+      book_office_slot: async (args) => {
+        const res = await runTool('book_office_slot', args || {}, 'live', {
+          focusTab: 'slots',
         });
         return JSON.stringify(res.ok ? res.result : { error: res.error });
       },
-      collect_feedback: async (args) => {
-        const res = await runTool('collect_feedback', args || {}, 'live', {
-          focusTab: 'feedback',
-        });
-        return JSON.stringify(res.ok ? res.result : { error: res.error });
-      },
-      transfer_to_human: async (args) => {
-        const res = await runTool('transfer_to_human', args || {}, 'live', {
+      trigger_scam_alert: async (args) => {
+        const res = await runTool('trigger_scam_alert', args || {}, 'live', {
           focusTab: 'activity',
         });
         return JSON.stringify(res.ok ? res.result : { error: res.error });
@@ -195,19 +215,17 @@ export default function App() {
     [runTool]
   );
 
-  // @elevenlabs/react conversation hook
+  // @elevenlabs/react hook
   const conversation = useConversation({
     micMuted,
     clientTools,
     onConnect: () => {
-      setMode('live');
       setDemoCallActive(false);
       setIsConnecting(false);
       setOverrideOrbState(null);
-      setStatusNote('Connected to ElevenLabs agent.');
+      setStatusNote('Connected to Sahayak AI voice agent.');
     },
     onDisconnect: () => {
-      setMode('demo');
       setIsConnecting(false);
       setOverrideOrbState(null);
       setMicMuted(false);
@@ -217,26 +235,24 @@ export default function App() {
       console.error('[ElevenLabs]', err);
       setIsConnecting(false);
       setOverrideOrbState(null);
-      setStatusNote('Voice connection issue — you can still use Demo Mode or Simulate Full Call.');
+      setStatusNote('Voice connection issue — Demo Mode & Simulator remain ready.');
     },
     onMessage: (message) => {
       if (!message?.message) return;
-      const role = message.source === 'user' ? 'user' : 'agent';
-      appendTranscript({ role, text: message.message });
+      appendTranscript({
+        role: message.source === 'user' ? 'user' : 'agent',
+        text: message.message,
+      });
     },
     onModeChange: ({ mode: nextMode }) => {
-      if (nextMode === 'speaking') {
-        setOverrideOrbState('speaking');
-      } else if (nextMode === 'listening') {
-        setOverrideOrbState('listening');
-      }
+      if (nextMode === 'speaking') setOverrideOrbState('speaking');
+      else if (nextMode === 'listening') setOverrideOrbState('listening');
     },
   });
 
   const isLiveConnected = conversation.status === 'connected';
   const isCallActive = isLiveConnected || demoCallActive;
 
-  // Derive current orb state across Live ElevenLabs, Demo Call, and Simulator
   const orbState = useMemo(() => {
     if (overrideOrbState) return overrideOrbState;
     if (isLiveConnected) return conversation.isSpeaking ? 'speaking' : 'listening';
@@ -244,33 +260,31 @@ export default function App() {
     return 'idle';
   }, [overrideOrbState, isLiveConnected, conversation.isSpeaking, demoCallActive]);
 
-  // Subtle status caption shown under the orb
   const orbSubtitle = useMemo(() => {
     const lastSpoken = [...transcript].reverse().find((m) => m.role !== 'tool');
-    if (isSimulating && lastSpoken) {
-      return lastSpoken.text;
-    }
+    if (isSimulating && lastSpoken) return lastSpoken.text;
     if (isLiveConnected) {
-      return lastSpoken?.text || (conversation.isSpeaking ? 'Clara is speaking…' : 'Listening to you…');
+      return lastSpoken?.text || (conversation.isSpeaking ? 'Sahayak AI is speaking…' : 'Listening…');
     }
     if (demoCallActive) {
       return (
         statusNote ||
-        'Demo call active — tap any quick action below to test tools without spending credits.'
+        'Demo call active — tap any welfare tool chip below without spending credits.'
       );
     }
-    return statusNote || 'Start a voice call with Clara, or simulate a full 4-tool booking flow.';
+    return (
+      statusNote ||
+      'Start a Telugu/Tenglish voice call with Sahayak AI, or run the 5-tool welfare simulation.'
+    );
   }, [transcript, isSimulating, isLiveConnected, conversation.isSpeaking, demoCallActive, statusNote]);
 
-  // Start Call (ElevenLabs Live with seamless Demo Fallback)
+  // Start Call (ElevenLabs Live with Demo Fallback)
   const handleStartCall = useCallback(async () => {
     setIsConnecting(true);
-    setStatusNote('Checking ElevenLabs connection…');
+    setStatusNote('Connecting to Sahayak AI…');
 
     const signedRes = await fetchSignedUrl();
-    setBackendOnline(signedRes.backendOnline);
 
-    // 1. Authenticated ElevenLabs session via signed URL from /api/get-signed-url
     if (signedRes.signedUrl) {
       try {
         await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -278,11 +292,10 @@ export default function App() {
         setTranscriptOpen(true);
         return;
       } catch (err) {
-        console.warn('[StartCall] Signed URL session failed, falling back to demo:', err);
+        console.warn('[StartCall] Signed URL session failed:', err);
       }
     }
 
-    // 2. Optional public ElevenLabs session using VITE_ELEVENLABS_AGENT_ID
     if (ELEVENLABS_AGENT_ID) {
       try {
         await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -290,12 +303,11 @@ export default function App() {
         setTranscriptOpen(true);
         return;
       } catch (err) {
-        console.warn('[StartCall] Public agent session failed, falling back to demo:', err);
+        console.warn('[StartCall] Public agent session failed:', err);
       }
     }
 
-    // 3. Graceful Demo / Mock Fallback (no credits required)
-    setMode('demo');
+    // Graceful Demo Fallback
     setDemoCallActive(true);
     setIsConnecting(false);
     setMicMuted(false);
@@ -303,18 +315,17 @@ export default function App() {
     setTranscriptOpen(true);
     setStatusNote(
       signedRes.message ||
-        'Demo call active — no ElevenLabs credits required. Use the quick tool triggers below.'
+        'Demo Mode active — test all 5 Sahayak AI tools below without spending credits.'
     );
     appendTranscript({
       role: 'agent',
-      text: 'Hello! Thanks for calling. I can help you with our timings, booking an appointment, or taking feedback. How can I help today?',
+      text: 'Namaskaram! Nenu Sahayak AI. Meeku schemes eligibility, slot booking, grievance draft, ledha scam help kavala?',
     });
     setTimeout(() => {
-      setOverrideOrbState((current) => (current === 'speaking' ? 'listening' : current));
-    }, 1100);
+      setOverrideOrbState((cur) => (cur === 'speaking' ? 'listening' : cur));
+    }, 1000);
   }, [appendTranscript, conversation]);
 
-  // End Call
   const handleEndCall = useCallback(async () => {
     simAbortRef.current = true;
     setIsSimulating(false);
@@ -329,151 +340,118 @@ export default function App() {
       }
     }
     setDemoCallActive(false);
-    setMode('demo');
     setStatusNote('Call ended.');
   }, [conversation, isLiveConnected]);
 
-  // Mute / Unmute
-  const handleToggleMute = useCallback(() => {
-    setMicMuted((prev) => !prev);
-  }, []);
-
-  // Run one tool from the Demo Call quick-action pills
   const handleDemoQuickTool = useCallback(
     async (action) => {
-      const nextDate = getNextOpenDateISO();
-      const nextLabel = getNextOpenDayLabel();
-
-      if (action === 'timings') {
-        appendTranscript({ role: 'user', text: 'What are your business hours?' });
-        const res = await runTool('get_business_timings', { day: 'all' }, 'demo', {
-          focusTab: 'activity',
-          keepOrb: true,
-        });
-        setOverrideOrbState('speaking');
+      if (action === 'eligibility') {
         appendTranscript({
-          role: 'agent',
-          text: res.result?.summary || 'Checked business timings.',
+          role: 'user',
+          text: 'Na peru Lakshmi Devi, 64 yrs, widow, school-going grandchild.',
         });
+        const res = await runTool(
+          'check_scheme_eligibility',
+          {
+            full_name: 'Lakshmi Devi',
+            age: 64,
+            gender: 'female',
+            category: 'widow, senior',
+            has_school_child: true,
+            village_or_ward: 'Seethammadhara Ward #42',
+            district: 'Visakhapatnam',
+          },
+          'demo',
+          { focusTab: 'welfare', keepOrb: true }
+        );
+        setOverrideOrbState('speaking');
+        appendTranscript({ role: 'agent', text: res.result?.summary || 'Checked eligibility.' });
+      } else if (action === 'grievance') {
+        appendTranscript({
+          role: 'user',
+          text: 'My NTR Bharosa application was rejected due to Aadhaar spelling mismatch.',
+        });
+        const res = await runTool(
+          'draft_rejection_grievance',
+          {
+            citizen_name: 'Lakshmi Devi',
+            scheme_name: 'NTR Bharosa Pension Scheme',
+            rejection_reason: 'Aadhaar and Rice Card name spelling mismatch',
+          },
+          'demo',
+          { focusTab: 'grievances', keepOrb: true }
+        );
+        setOverrideOrbState('speaking');
+        appendTranscript({ role: 'agent', text: res.result?.summary || 'Drafted grievance.' });
       } else if (action === 'slots') {
-        appendTranscript({
-          role: 'user',
-          text: 'What appointment slots do you have available?',
-        });
+        appendTranscript({ role: 'user', text: 'Check MeeSeva and Sachivalayam slots.' });
         const res = await runTool(
           'check_available_slots',
-          { service: 'Initial Consultation' },
+          { office_type: 'MeeSeva', service_type: 'SADAREM Slot Registration' },
           'demo',
-          { focusTab: 'activity', keepOrb: true }
+          { focusTab: 'slots', keepOrb: true }
         );
         setOverrideOrbState('speaking');
-        appendTranscript({
-          role: 'agent',
-          text: res.result?.summary || 'Checked available slots.',
-        });
+        appendTranscript({ role: 'agent', text: res.result?.summary || 'Checked office slots.' });
       } else if (action === 'book') {
-        const slotsRes = await runTool(
-          'check_available_slots',
-          { service: 'Initial Consultation' },
-          'demo',
-          { focusTab: 'activity', keepOrb: true }
-        );
-        const firstSlot = slotsRes.result?.slots?.[0];
-        const targetDate = firstSlot?.date || slotsRes.result?.date || nextDate;
-        const targetTime = firstSlot?.time || slotsRes.result?.availableSlots?.[0] || '10:00 AM';
-        appendTranscript({
-          role: 'user',
-          text: `Please book ${targetTime} on ${targetDate} for Alex Rivera (+1 212-555-0199).`,
-        });
+        appendTranscript({ role: 'user', text: 'Book 10:30 AM at Ward Sachivalayam #42.' });
         const res = await runTool(
-          'book_appointment',
+          'book_office_slot',
           {
-            customerName: 'Alex Rivera',
-            slotId: firstSlot?.id,
-            date: targetDate,
-            time: targetTime,
-            service: 'Initial Consultation',
-            phone: '+1 (212) 555-0199',
+            citizen_name: 'Lakshmi Devi',
+            phone: '9390836669',
+            office_type: 'Grama/Ward Sachivalayam',
+            office_name: 'Ward Sachivalayam #42 — Seethammadhara',
+            service_type: 'NTR Bharosa Pension Application',
+            slot_time: '10:30 AM',
           },
           'demo',
-          { focusTab: 'bookings', keepOrb: true }
+          { focusTab: 'slots', keepOrb: true }
         );
         setOverrideOrbState('speaking');
-        appendTranscript({
-          role: 'agent',
-          text: res.ok
-            ? res.result?.summary
-            : res.error || 'Could not complete that booking.',
-        });
-      } else if (action === 'feedback') {
+        appendTranscript({ role: 'agent', text: res.result?.summary || 'Booked prototype slot.' });
+      } else if (action === 'scam') {
         appendTranscript({
           role: 'user',
-          text: "Everything was smooth and clear — 5 stars!",
+          text: 'Someone asked for my OTP saying my pension will be blocked!',
         });
         const res = await runTool(
-          'collect_feedback',
+          'trigger_scam_alert',
           {
-            customerName: 'Alex Rivera',
-            rating: 5,
-            comment: 'Smooth, friendly, and quick demo booking.',
+            caller_name: 'Lakshmi Devi',
+            family_phone: '9390836669',
+            scam_summary: 'Caller demanded OTP and ₹500 fee citing fake pension freeze.',
           },
-          'demo',
-          { focusTab: 'feedback', keepOrb: true }
-        );
-        setOverrideOrbState('speaking');
-        appendTranscript({
-          role: 'agent',
-          text: res.result?.summary || 'Recorded your feedback!',
-        });
-      } else if (action === 'human') {
-        appendTranscript({
-          role: 'user',
-          text: 'Could I speak with a real person please?',
-        });
-        const res = await runTool(
-          'transfer_to_human',
-          { reason: 'Caller requested human support' },
           'demo',
           { focusTab: 'activity', keepOrb: true }
         );
         setOverrideOrbState('speaking');
-        appendTranscript({
-          role: 'agent',
-          text:
-            res.result?.summary ||
-            'Connecting you to human support now.',
-        });
+        appendTranscript({ role: 'agent', text: res.result?.summary || 'Scam alert triggered.' });
       }
 
       setTimeout(() => {
-        setOverrideOrbState((current) => (current === 'speaking' ? null : current));
-      }, 1200);
+        setOverrideOrbState((cur) => (cur === 'speaking' ? null : cur));
+      }, 1100);
     },
     [appendTranscript, runTool]
   );
 
-  // "Simulate Full Call" — executes all 4 tools sequentially and updates all 3 tabs live
+  // Full 5-tool Sahayak AI Telugu/Tenglish Simulation
   const handleSimulateFullCall = useCallback(async () => {
     simAbortRef.current = false;
     setIsSimulating(true);
-    setMode('demo');
     setTranscriptOpen(true);
-    setActiveTab('activity');
-    setStatusNote('Running full 4-tool simulated call…');
+    setActiveTab('welfare');
+    setStatusNote('Running full 5-tool Sahayak AI welfare simulation…');
 
-    const script = buildSimulationScript(simRunCountRef.current);
-    simRunCountRef.current += 1;
-
+    const steps = buildSahayakSimulationScript();
     const ctx = {
-      lastSlots: [],
-      chosenSlot: '10:00 AM',
-      chosenSlotId: null,
-      chosenDate: script.date,
-      confirmationCode: null,
+      chosenSlot: '10:30 AM',
+      bookingId: 'SHY-1042',
     };
 
     try {
-      for (const step of script.steps) {
+      for (const step of steps) {
         if (simAbortRef.current) break;
 
         if (step.type === 'say') {
@@ -484,20 +462,17 @@ export default function App() {
         } else if (step.type === 'tool') {
           setOverrideOrbState('thinking');
           const args = step.dynamicArgs ? step.dynamicArgs(ctx) : step.args;
-          const res = await runTool(step.tool, args, 'simulated', {
+          const res = await runTool(step.toolName, args, 'simulated', {
             focusTab: step.targetTab,
             keepOrb: true,
           });
 
-          if (step.tool === 'check_available_slots' && res.ok) {
-            ctx.lastSlots = res.result?.availableSlots || [];
-            const firstSlot = res.result?.slots?.[0];
-            ctx.chosenSlot = firstSlot?.time || ctx.lastSlots[0] || '10:00 AM';
-            ctx.chosenSlotId = firstSlot?.id || null;
-            ctx.chosenDate = firstSlot?.date || res.result?.date || script.date;
+          if (step.toolName === 'check_available_slots' && res.ok) {
+            const slots = res.result?.availableSlots || [];
+            if (slots.length) ctx.chosenSlot = slots[0];
           }
-          if (step.tool === 'book_appointment' && res.ok) {
-            ctx.confirmationCode = res.result?.booking?.confirmationCode || null;
+          if (step.toolName === 'book_office_slot' && res.ok) {
+            ctx.bookingId = res.result?.booking_id || ctx.bookingId;
           }
 
           await sleep(step.delayMs);
@@ -505,7 +480,7 @@ export default function App() {
       }
 
       if (!simAbortRef.current) {
-        setStatusNote('Simulation complete — all 4 tools executed and logged live.');
+        setStatusNote('Simulation complete — all 5 Sahayak AI tools updated the Officer Dashboard live.');
       }
     } finally {
       setIsSimulating(false);
@@ -513,32 +488,31 @@ export default function App() {
     }
   }, [appendTranscript, runTool]);
 
-  const handleCancelBooking = useCallback(async (bookingId) => {
-    const res = await cancelBookingById(bookingId, stateRef.current);
-    setBackendOnline(res.backendOnline);
+  const handleUpdateGrievanceStatus = useCallback(async (id, status) => {
+    const res = await patchGrievanceStatus(id, status, stateRef.current);
     if (res.state) {
-      setDashboardState((prev) => ({
-        ...prev,
-        bookings: res.state.bookings || [],
-        activity: res.state.activity || prev.activity,
-      }));
+      setDashboardState((prev) => mergeServerState(prev, res.state));
     }
   }, []);
 
   const handleReset = useCallback(async () => {
     const res = await resetAllState();
-    setBackendOnline(res.backendOnline);
     setDashboardState(EMPTY_STATE);
+    if (res.state) {
+      setDashboardState((prev) => mergeServerState(prev, res.state));
+    }
     setTranscript([]);
-    setHandoff(null);
-    setActiveTab('activity');
-    setStatusNote('Cleared session history.');
+    setAcknowledgedAlertIds([]);
+    setActiveTab('welfare');
+    setStatusNote('Cleared prototype records.');
   }, []);
 
   const hasData =
+    dashboardState.scam_alerts.length > 0 ||
+    dashboardState.eligibility_checks.length > 0 ||
+    dashboardState.grievances.length > 0 ||
+    dashboardState.office_appointments.length > 0 ||
     dashboardState.activity.length > 0 ||
-    dashboardState.bookings.length > 0 ||
-    dashboardState.feedback.length > 0 ||
     transcript.length > 0;
 
   return (
@@ -547,23 +521,32 @@ export default function App() {
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
         mode={isLiveConnected ? 'live' : 'demo'}
-        backendOnline={backendOnline}
+        syncStatus={syncStatus}
         isSimulating={isSimulating}
         onReset={handleReset}
         hasData={hasData}
       />
 
-      <main className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[1fr_400px] xl:grid-cols-[1fr_420px]">
-        {/* Centered Voice Stage + Collapsible Transcript Drawer */}
-        <section className="relative flex flex-col min-h-[540px] lg:min-h-0 stage-grid overflow-hidden">
-          <div className="flex-1 flex flex-col items-center justify-center px-4 py-10">
+      {/* Prominent Red Scam Alert Banner across top */}
+      <ScamAlertBanner
+        alerts={dashboardState.scam_alerts}
+        acknowledgedIds={acknowledgedAlertIds}
+        onAcknowledge={(id) =>
+          setAcknowledgedAlertIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
+        }
+      />
+
+      <main className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[1fr_460px] xl:grid-cols-[1fr_490px]">
+        {/* Left Voice Stage */}
+        <section className="relative flex flex-col min-h-[520px] lg:min-h-0 stage-grid overflow-hidden">
+          <div className="flex-1 flex flex-col items-center justify-center px-4 py-8">
             <VoiceOrb
               state={orbState}
               subtitle={orbSubtitle}
               isMuted={micMuted}
             />
 
-            <div className="mt-8 w-full max-w-xl">
+            <div className="mt-7 w-full max-w-xl">
               <CallControls
                 isCallActive={isCallActive}
                 isConnecting={isConnecting}
@@ -573,37 +556,36 @@ export default function App() {
                 transcriptCount={transcript.length}
                 onStartCall={handleStartCall}
                 onEndCall={handleEndCall}
-                onToggleMute={handleToggleMute}
+                onToggleMute={() => setMicMuted((m) => !m)}
                 onSimulateCall={handleSimulateFullCall}
                 onToggleTranscript={() => setTranscriptOpen((o) => !o)}
               />
 
-              {/* Contextual quick-test chips during Demo Fallback call */}
+              {/* Demo Mode quick-test chips for all 5 Sahayak AI tools */}
               {demoCallActive && !isLiveConnected && (
                 <div className="mt-5 flex flex-wrap items-center justify-center gap-2 animate-fade-in">
                   {[
-                    { id: 'timings', label: 'Ask hours' },
-                    { id: 'slots', label: 'Check slots' },
-                    { id: 'book', label: 'Book slot' },
-                    { id: 'feedback', label: 'Leave 5★ feedback' },
-                    { id: 'human', label: 'Human support' },
+                    { id: 'eligibility', label: 'Check eligibility' },
+                    { id: 'grievance', label: 'Draft grievance' },
+                    { id: 'slots', label: 'MeeSeva slots' },
+                    { id: 'book', label: 'Book SHY slot' },
+                    { id: 'scam', label: 'Trigger scam alert' },
                   ].map((chip) => (
                     <button
                       key={chip.id}
                       type="button"
                       onClick={() => handleDemoQuickTool(chip.id)}
-                      className="rounded-full border border-[var(--border-strong)] bg-[var(--surface)]/90 px-3 py-1 text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text)] hover:border-indigo-400/50 transition"
+                      className={`rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                        chip.id === 'scam'
+                          ? 'border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20'
+                          : 'border-[var(--border-strong)] bg-[var(--surface)]/90 text-[var(--text-muted)] hover:text-[var(--text)] hover:border-indigo-400/50'
+                      }`}
                     >
                       {chip.label}
                     </button>
                   ))}
                 </div>
               )}
-
-              <HandoffCard
-                handoff={handoff}
-                onDismiss={() => setHandoff(null)}
-              />
             </div>
           </div>
 
@@ -615,14 +597,16 @@ export default function App() {
           />
         </section>
 
-        {/* Right Side Panel: Activity Feed / Bookings / Feedback */}
+        {/* Right Officer / Volunteer Dashboard */}
         <SidePanel
           activeTab={activeTab}
           onTabChange={setActiveTab}
+          eligibilityChecks={dashboardState.eligibility_checks}
+          grievances={dashboardState.grievances}
+          officeAppointments={dashboardState.office_appointments}
           activity={dashboardState.activity}
-          bookings={dashboardState.bookings}
-          feedback={dashboardState.feedback}
-          onCancelBooking={handleCancelBooking}
+          scamAlertsCount={dashboardState.scam_alerts.length}
+          onUpdateGrievanceStatus={handleUpdateGrievanceStatus}
         />
       </main>
     </div>

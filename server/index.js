@@ -4,11 +4,11 @@ import express from 'express';
 import { PROMPT_METADATA } from './prompts.js';
 import {
   SUPPORTED_TOOLS,
-  cancelBooking,
   getStateSnapshot,
   isSupabaseConfigured,
   resetStore,
   runTool,
+  updateGrievanceStatus,
 } from './tools.js';
 
 dotenv.config();
@@ -49,25 +49,30 @@ function isConfiguredApiKey(value) {
 app.get('/api/health', (_req, res) => {
   const hasApiKey = isConfiguredApiKey(process.env.ELEVENLABS_API_KEY);
   const hasAgentId = Boolean(process.env.ELEVENLABS_AGENT_ID?.trim());
+  const hasWhatsApp =
+    isConfiguredApiKey(process.env.WHATSAPP_PHONE_NUMBER_ID) &&
+    isConfiguredApiKey(process.env.WHATSAPP_TOKEN);
+
   res.json({
     ok: true,
-    service: 'aura-voice-receptionist-api',
+    service: 'sahayak-ai-api',
     elevenlabsConfigured: hasApiKey && hasAgentId,
     supabaseConfigured: isSupabaseConfigured,
+    whatsappConfigured: hasWhatsApp,
     supportedTools: SUPPORTED_TOOLS,
     timestamp: new Date().toISOString(),
   });
 });
 
 /**
- * Modular prompt & tool schema inspection endpoint
+ * Sahayak AI prompt, scheme catalog, office directory, and tool schemas
  */
 app.get('/api/prompts', (_req, res) => {
   res.json({ ok: true, ...PROMPT_METADATA });
 });
 
 /**
- * Current server state for Activity Feed, Bookings, and Feedback tabs
+ * Full Officer / Volunteer Dashboard state snapshot
  */
 app.get('/api/state', async (_req, res) => {
   const state = await getStateSnapshot();
@@ -75,22 +80,26 @@ app.get('/api/state', async (_req, res) => {
 });
 
 /**
- * Cancel a booking by ID (frees slot back to available in Supabase)
+ * Officer action: update a grievance status (Approve / Under Review / Needs Info)
  */
-app.delete('/api/bookings/:id', async (req, res) => {
+app.patch('/api/grievances/:id', async (req, res) => {
+  const { status } = req.body || {};
+  if (!status || typeof status !== 'string') {
+    return res.status(400).json({ ok: false, error: 'Missing status string.' });
+  }
   try {
-    const removed = await cancelBooking(req.params.id);
-    if (!removed) {
-      return res.status(404).json({ ok: false, error: 'Booking not found.' });
+    const updated = await updateGrievanceStatus(req.params.id, status);
+    if (!updated) {
+      return res.status(404).json({ ok: false, error: 'Grievance not found.' });
     }
-    return res.json({ ok: true, removed, state: await getStateSnapshot() });
+    return res.json({ ok: true, grievance: updated, state: await getStateSnapshot() });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
 });
 
 /**
- * Reset dashboard data (useful for repeated demos)
+ * Reset prototype data (useful for repeated hackathon demos)
  */
 app.post('/api/reset', async (_req, res) => {
   const state = await resetStore();
@@ -100,8 +109,6 @@ app.post('/api/reset', async (_req, res) => {
 /**
  * GET /api/get-signed-url
  * Exchanges ELEVENLABS_API_KEY + ELEVENLABS_AGENT_ID for a short-lived signed URL.
- * Gracefully responds with mode: "demo" when credentials are absent so the UI
- * works cleanly without spending credits or throwing noisy errors.
  */
 app.get('/api/get-signed-url', async (_req, res) => {
   const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
@@ -162,7 +169,7 @@ app.get('/api/get-signed-url', async (_req, res) => {
 /**
  * POST /api/agent/tool
  * Accepts { toolName, args } (also accepts legacy { tool, args }),
- * calls runTool(toolName, args), and returns the structured log object.
+ * invokes runTool(toolName, args, { source }), and returns structured log + state.
  */
 app.post('/api/agent/tool', async (req, res) => {
   const { toolName: rawToolName, tool, args = {}, source = 'live' } = req.body || {};
@@ -205,7 +212,7 @@ if (!process.env.VERCEL) {
       isConfiguredApiKey(process.env.ELEVENLABS_API_KEY) &&
       Boolean(process.env.ELEVENLABS_AGENT_ID?.trim());
     console.log(
-      `[server] Aura API listening on http://localhost:${PORT} (ElevenLabs: ${
+      `[server] Sahayak AI API listening on http://localhost:${PORT} (ElevenLabs: ${
         configured ? 'configured' : 'demo fallback'
       }, Storage: ${isSupabaseConfigured ? 'supabase' : 'memory'})`
     );

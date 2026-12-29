@@ -165,7 +165,7 @@ export function VoiceOrb({ state = 'idle', subtitle, isMuted = false }) {
       {/* Caption below orb */}
       <div className="mt-7 max-w-md px-4 text-center min-h-[3.25rem]">
         <p className="text-sm leading-relaxed text-[var(--text-muted)] transition-all">
-          {subtitle || 'Start a voice call with Clara, or simulate a full booking flow.'}
+          {subtitle || 'Start a Telugu/Tenglish voice call with Sahayak AI, or simulate a full welfare flow.'}
         </p>
       </div>
     </div>

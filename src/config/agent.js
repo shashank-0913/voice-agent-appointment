@@ -6,18 +6,29 @@ export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '')
   .replace(/\/$/, '');
 
 export const TOOL_NAMES = [
-  'get_business_timings',
+  'check_scheme_eligibility',
+  'draft_rejection_grievance',
   'check_available_slots',
-  'book_appointment',
-  'collect_feedback',
-  'transfer_to_human',
+  'book_office_slot',
+  'trigger_scam_alert',
 ];
 
 export const TOOL_LABELS = {
-  get_business_timings: 'Business Timings',
-  check_available_slots: 'Available Slots',
-  book_appointment: 'Book Appointment',
-  collect_feedback: 'Collect Feedback',
-  transfer_to_human: 'Transfer to Human',
-  cancel_booking: 'Cancel Booking',
+  check_scheme_eligibility: 'Scheme Eligibility',
+  draft_rejection_grievance: 'Rejection Grievance',
+  check_available_slots: 'Office Slots',
+  book_office_slot: 'Book Office Slot',
+  trigger_scam_alert: 'Scam Alert',
+  update_grievance_status: 'Grievance Review',
 };
+
+export const TOOL_AGENT_MAP = {
+  check_scheme_eligibility: 'Eligibility Agent',
+  draft_rejection_grievance: 'Grievance Agent',
+  check_available_slots: 'Scheduler Agent',
+  book_office_slot: 'Scheduler Agent',
+  trigger_scam_alert: 'Safety Agent',
+  update_grievance_status: 'Grievance Agent',
+};
+
+export const PROTOTYPE_BADGE_TEXT = 'Simulated / Prototype';
